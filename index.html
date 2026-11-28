@@ -1,16 +1,17 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <script src="assets/auth.js"></script>
   <script src="assets/shared_data.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>โมเดล 3D เมืองยะลา · Yala 3D City</title>
+  <title>Flood Simulation (3D) · Yala Flood GIS</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous"
         onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css'">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.44.0/dist/tabler-icons.min.css" integrity="sha384-ccZHbezhtZWmNy0cg8odL0D/jFU5k5HIls9y78Qd6lWor7rpvFIZtK0fTFG4z456" crossorigin="anonymous">
   <link rel="stylesheet" href="assets/styles.css">
   <style>
@@ -20,12 +21,11 @@
       position:absolute; z-index:5; background:rgba(255,255,255,.96); backdrop-filter:blur(8px);
       border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow-md);
     }
-    .top { top:16px; left:16px; padding:13px 15px; max-width:312px; }
-    .top h1 { margin:0 0 3px; font-size:15px; color:#0c3b6e; display:flex; align-items:center; gap:6px; }
+    .top { top:16px; left:16px; padding:11px 14px; max-width:300px; }
+    .top h1 { margin:0 0 3px; font-size:14px; color:#0c3b6e; display:flex; align-items:center; gap:6px; }
     .top h1 .ti { color:#0ea5e9; }
     .top p { margin:0; font-size:11.5px; color:#64748b; line-height:1.5; }
-    .top a { color:#0284c7; text-decoration:none; font-weight:600; }
-    .legend { bottom:44px; left:14px; padding:11px 13px; } /* เว้นให้พ้นแถบเครดิต OSM (bottom-left) */
+    .legend { bottom:44px; left:14px; padding:11px 13px; } /* clear of the map attribution (bottom-left) */
     .legend b { font-size:11.5px; color:#0c3b6e; }
     .lg-layers { border-top:1px solid #e2e8f0; margin-top:8px; }
     .lg-tog { display:flex; align-items:center; gap:6px; font-size:11px; color:#475569; cursor:pointer; margin:3px 0; }
@@ -36,242 +36,217 @@
     .lg-tog .dot-ww { background:#38bdf8; }
     .lg-bar { width:170px; height:11px; border-radius:6px; margin:7px 0 3px;
       background:linear-gradient(90deg,#cfe8ff,#9ec9f0,#f6c66b,#ef8e4d,#d6452e); }
+    .lg-water { width:170px; height:11px; border-radius:6px; margin:7px 0 3px;
+      background:linear-gradient(90deg,#8fc6e3,#2c6aa5,#05306b); }
     .lg-scale { display:flex; justify-content:space-between; font-size:10px; color:#64748b; }
-    /* แผงควบคุม 3D — สไตล์การ์ดเหมือนแผงขวาของหน้า 2D */
-    .ctrl { bottom:16px; right:16px; width:344px; padding:0;
+    /* 3D scenario panel — same card style as the 2D page */
+    .ctrl { bottom:16px; right:16px; width:352px; padding:0;
       background:#fff; backdrop-filter:none;
-      max-height:calc(100% - 64px); /* เว้นหัวแผงให้พ้นปุ่ม 2D/3D มุมขวาบน — กันปุ่มปิด ✕ ถูกทับ */
+      max-height:calc(100% - 64px); /* keep the header clear of the 2D/3D toggle so ✕ is never covered */
       overflow-y:auto;
       transition:opacity .25s ease, transform .25s ease; }
-    /* ปุ่มซูม/เข็มทิศ + โลโก้ MapLibre (มุมขวาล่าง) — ยกขึ้นพ้นปุ่ม CTA "จำลองสถานการณ์น้ำท่วม" */
+    /* MapLibre zoom/compass (bottom-right) sits above the CTA button */
     .maplibregl-ctrl-bottom-right { margin-bottom:64px; transition:right .25s ease; }
-    /* แผงจำลองเปิดอยู่ → เลื่อนปุ่มซูมไปทางซ้ายให้พ้นแผง (กว้าง 344 + ช่องว่าง) ไม่งั้นถูกแผงทับจนกดไม่ได้ */
-    body.sim-open .maplibregl-ctrl-bottom-right { right:376px; }
+    /* panel open → move the zoom buttons left of the panel so they stay clickable */
+    body.sim-open .maplibregl-ctrl-bottom-right { right:384px; }
     .ctrl.is-hidden { opacity:0; transform:translateY(10px) scale(.98); pointer-events:none; }
     .ctrl .card-head { position:relative; padding-right:40px; }
-    .panel-close { position:absolute; top:9px; right:10px; width:28px; height:28px;
-      border:1px solid var(--line); background:#fff; color:#64748b; cursor:pointer; border-radius:8px;
-      display:grid; place-items:center; box-shadow:var(--shadow-sm); font-family:inherit; font-size:17px; line-height:1; padding:0; z-index:2; }
-    .panel-close:hover { background:#fef2f2; border-color:#fecaca; color:#dc2626; }
-    .panel-close .ti { font-size:17px; }
     .ctrl::-webkit-scrollbar { width:8px; }
     .ctrl::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:999px; border:2px solid #fff; }
-    /* ปุ่มเรียกแผงจำลอง (CTA) — โชว์ตอนแผงถูกซ่อน */
-    .cta-sim { position:absolute; z-index:6; bottom:16px; right:16px;
-      display:flex; align-items:center; gap:8px; padding:13px 20px; border:none; border-radius:14px;
-      background:linear-gradient(135deg,#0ea5e9,#0369a1); color:#fff; font-family:inherit;
-      font-size:14px; font-weight:700; cursor:pointer; box-shadow:0 8px 22px -6px rgba(2,132,199,.6);
-      transition:transform .15s ease, box-shadow .15s ease, opacity .2s ease; }
-    .cta-sim:hover { transform:translateY(-2px); box-shadow:0 12px 26px -6px rgba(2,132,199,.7); }
-    .cta-sim.is-hidden { opacity:0; transform:translateY(10px); pointer-events:none; }
+    .cta-sim { position:absolute; z-index:6; }
     .ctrl .sim-row { margin-bottom: 11px; }
     .ctrl .sim-cur-val { font-size: 17px; }
-    .ctrl .row { display:flex; align-items:center; gap:9px; }
-    .sl { margin-bottom:9px; }
-    .sl label { display:block; font-size:11px; color:#475569; margin-bottom:3px; }
-    .sl label b { color:#0c3b6e; float:right; font-weight:700; }
-    .sl input[type=range] { width:100%; accent-color:#0ea5e9; }
-    .row2 { display:flex; gap:8px; margin:11px 0 4px; }
-    .bigbtn { flex:1; border:none; border-radius:9px; padding:9px 6px; font-family:inherit;
-      font-size:12.5px; font-weight:700; color:#fff; background:#0ea5e9; cursor:pointer;
-      display:flex; align-items:center; justify-content:center; gap:5px; }
-    .bigbtn:hover { background:#0284c7; }
-    .bigbtn.alt { background:#64748b; flex:0 0 84px; }
-    .bigbtn.alt:hover { background:#475569; }
-    .tl { display:flex; align-items:center; gap:8px; margin:9px 0 4px; }
-    .tlbtn { flex:0 0 auto; width:30px; height:30px; border:none; border-radius:8px; background:#0c3b6e;
-      color:#fff; cursor:pointer; display:grid; place-items:center; }
-    .tlbtn:hover { background:#0a2f57; }
-    .tlbtn .ti { font-size:15px; }
-    #tlSld { flex:1 1 auto; accent-color:#0c3b6e; }
-    #tlPct { flex:0 0 auto; font-size:11px; font-weight:600; color:#334155; min-width:34px; text-align:right; }
-    .ctrl h2 { margin:0 0 9px; font-size:12.5px; color:#0c3b6e; display:flex; align-items:center; gap:6px; }
-    .ctrl h2 .ti { color:#0ea5e9; }
-    .btn { width:32px; height:32px; flex:0 0 auto; border:none; border-radius:8px; background:#0ea5e9;
-      color:#fff; cursor:pointer; display:grid; place-items:center; }
-    .btn:hover { background:#0284c7; }
-    .btn.off { background:#94a3b8; }
-    #fSld { flex:1 1 auto; accent-color:#0ea5e9; }
-    .ctrl .stat { display:flex; justify-content:space-between; margin-top:9px; font-size:11.5px; color:#475569; }
-    .ctrl .stat b { color:#0c3b6e; }
-    .verdict { margin-top:11px; padding:8px 11px; border-radius:9px; font-size:12.5px; font-weight:700;
-      display:flex; align-items:center; gap:7px; line-height:1.3; transition:background .25s,color .25s; }
-    .verdict .ti { font-size:16px; flex:0 0 auto; }
-    .verdict.v-safe { background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; }
-    .verdict.v-watch{ background:#fffbeb; color:#b45309; border:1px solid #fde68a; }
-    .verdict.v-flood{ background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; }
-    .vthr { margin-top:7px; font-size:10.5px; color:#64748b; line-height:1.45; }
-    .vthr b { color:#0c3b6e; }
-    .muted { color:#94a3b8; font-size:10.5px; margin-top:8px; }
+    .bigbtn { width:100%; border:none; border-radius:10px; padding:10px 6px; font-family:inherit; margin-top:4px;
+      font-size:13.5px; font-weight:700; color:#fff; background:linear-gradient(135deg,#0284c7,#0369a1); cursor:pointer;
+      display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 4px 12px -2px rgba(3,105,161,.4); }
     .live-btn { width:100%; border:1px solid #bae6fd; border-radius:9px; padding:7px;
       background:#f0f9ff; color:#0369a1; font-family:inherit; font-size:11.5px; font-weight:700;
       cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }
     .live-btn:hover { background:#e0f2fe; }
-    .live-status { font-size:10px; color:#64748b; margin:5px 0 10px; text-align:center; line-height:1.4; }
+    .live-status { font-size:10.5px; color:#64748b; margin:5px 0 4px; line-height:1.45; }
+    @media (max-width: 760px) {
+      .top, .legend { display:none; }
+      body.sim-open .maplibregl-ctrl-bottom-right { right:0; }
+    }
   </style>
 </head>
 <body>
 <div class="app">
   <header class="app-header">
-    <img class="brand-mark" src="assets/logo.svg" alt="โลโก้ Yala Flood GIS" width="42" height="42">
+    <img class="brand-mark" src="assets/logo.svg" alt="Yala Flood GIS logo" width="38" height="38">
     <div class="brand-text">
-      <h1>ศูนย์เฝ้าระวังและจำลองน้ำท่วม เทศบาลนครยะลา</h1>
-      <p>YALA FLOOD GIS &middot; MONITORING &amp; SIMULATION</p>
+      <h1>Yala Flood GIS</h1>
+      <p>Yala City Municipality · flood simulation &amp; planning</p>
     </div>
+    <nav class="nav-windows" aria-label="Main sections">
+      <a id="navFlood" class="nav-win" href="index.html"><i class="ti ti-ripple"></i><span>Flood simulation</span></a>
+      <a id="navIv" class="nav-win" href="interventions.html"><i class="ti ti-shield-half"></i><span>Plan defences</span></a>
+    </nav>
     <div class="header-spacer"></div>
     <div class="header-meta">
-      <div class="nav-windows">
-        <a id="navFlood" class="nav-win" href="index.html">🌊 จำลองน้ำท่วม</a>
-        <a id="navIv" class="nav-win" href="interventions.html">🛠️ แก้โครงสร้าง</a>
-      </div>
-      <span class="chip">EPSG:32647 &middot; UTM 47N</span>
-      <span class="status-pill is-connecting"><span class="status-dot"></span> <span id="statusText">กำลังเชื่อมต่อ…</span></span>
-      <span class="header-clock" id="clock">--:--:--</span>
-      <button id="logoutBtn" class="logout-btn" title="ออกจากระบบ"><i class="ti ti-logout-2"></i> ออก</button>
+      <span class="status-pill is-connecting" title="Live Bang Lang Dam and Yala rainfall data"><span class="status-dot"></span> <span id="statusText">Connecting…</span></span>
+      <button class="icon-btn" type="button" data-open-about title="How reliable is this?" aria-label="How reliable is this?"><i class="ti ti-info-circle"></i></button>
+      <button id="logoutBtn" class="logout-btn" title="Sign out"><i class="ti ti-logout-2"></i><span>Sign out</span></button>
     </div>
   </header>
 
   <div class="map3d-wrap">
     <div id="map"></div>
-    <div class="map-view-toggle">
+    <div class="map-view-toggle" role="group" aria-label="Map view">
       <a data-v="2d" href="dashboard.html">2D</a>
       <a data-v="3d" href="index.html" class="active">3D</a>
     </div>
     <div id="err3d" style="display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:10;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:14px 18px;border-radius:12px;font-size:13px;max-width:340px;text-align:center;box-shadow:0 8px 24px rgba(15,38,73,.18);line-height:1.5;">
-      <b>โหลดโมเดล 3D ไม่สำเร็จ</b><br>ต้องเปิดผ่าน dev server (เช่น <code>npm run dev</code>) และต้องโหลดไฟล์ DEM/อาคารได้ — ดูรายละเอียดใน console
+      <b>The 3D model could not load</b><br>Open the site through a web server (e.g. <code>npm run dev</code>) so the terrain and building files can load — see the browser console for details.
     </div>
 
     <div class="panel top">
-      <h1><i class="ti ti-building-skyscraper"></i> โมเดล 3D เมืองยะลา</h1>
-      <p>ตึก <b id="bCount">…</b> หลัง จาก Microsoft ML Footprints · ความสูงไล่สีตามระดับ<br>
-         ลากเมาส์ขวา / สองนิ้ว = เอียง-หมุน</p>
+      <h1><i class="ti ti-building-skyscraper"></i> Yala in 3D</h1>
+      <p><b id="bCount">…</b> buildings (Microsoft ML footprints), coloured by height<br>
+         Right-drag or two fingers = tilt and rotate</p>
     </div>
 
 <div class="panel legend">
-  <b><i class="ti ti-arrow-up"></i> ความสูงอาคาร (ม.)</b>
+  <b><i class="ti ti-droplet"></i> Water depth</b>
+  <div class="lg-water"></div>
+  <div class="lg-scale"><span>shallow</span><span>1 m</span><span>2.5 m+</span></div>
+  <b style="display:block;margin-top:8px;"><i class="ti ti-arrow-up"></i> Building height (m)</b>
   <div class="lg-bar"></div>
   <div class="lg-scale"><span>6</span><span>12</span><span>16</span><span>24</span><span>30+</span></div>
   <div class="lg-layers">
-    <b style="display:block;margin:9px 0 5px;"><i class="ti ti-stack-2"></i> โครงสร้างระบายน้ำ</b>
-    <label class="lg-tog"><input type="checkbox" id="togPumps" checked><span class="dot dot-pump"></span> สถานีสูบน้ำ (11)</label>
-    <label class="lg-tog"><input type="checkbox" id="togManholes"><span class="dot dot-mh"></span> ฝาท่อ/ตะแกรง (<span id="mhCount">9,262</span>)</label>
-    <label class="lg-tog"><input type="checkbox" id="togWaterways"><span class="dot dot-ww"></span> ทางน้ำเทศบาล</label>
+    <b style="display:block;margin:9px 0 5px;"><i class="ti ti-stack-2"></i> Drainage</b>
+    <label class="lg-tog"><input type="checkbox" id="togPumps" checked><span class="dot dot-pump"></span> Pump stations (11)</label>
+    <label class="lg-tog"><input type="checkbox" id="togManholes"><span class="dot dot-mh"></span><span>Manholes &amp; grates (<span id="mhCount">9,262</span>)</span></label>
+    <label class="lg-tog"><input type="checkbox" id="togWaterways"><span class="dot dot-ww"></span> Municipal waterways</label>
   </div>
 </div>
 
-<button id="openSim" class="cta-sim"><i class="ti ti-droplet-filled" style="font-size:18px;"></i> จำลองสถานการณ์น้ำท่วม</button>
+<button id="openSim" class="cta-sim is-hidden"><i class="ti ti-adjustments-horizontal" style="font-size:18px;"></i> Flood scenario</button>
 
 <div class="panel ctrl is-hidden" id="simCtrl">
   <div class="card-head">
-    <h2>จำลองสถานการณ์น้ำท่วม</h2>
-    <span class="sub">Simulation</span>
-    <button id="closeSim" class="panel-close" type="button" title="ปิด" aria-label="ปิดแผง">✕</button>
+    <h2>Flood scenario</h2>
+    <button id="closeSim" class="panel-close" type="button" title="Close" aria-label="Close the scenario panel">✕</button>
   </div>
   <div class="card-body">
-  <p class="note" style="margin-bottom:13px;">ปรับค่าด้านล่างแล้วกด <b>จำลองน้ำท่วม</b> เพื่อดูพื้นที่เสี่ยงและจุดที่ควรแก้</p>
-  <button id="bLive" class="live-btn"><i class="ti ti-rss" style="font-size:13px;"></i> ดึงค่าปัจจุบันจริง</button>
-  <div id="liveStatus" class="live-status">เขื่อนบางลาง + ฝนยะลา (ThaiWater · Open-Meteo)</div>
+  <p class="preset-label">Quick scenarios</p>
+  <div class="preset-row" id="presetRow">
+    <button class="preset-chip" type="button" data-rain="0" data-river="15.2"><b><i class="ti ti-sun"></i> Normal day</b><span>No rain · river low</span></button>
+    <button class="preset-chip" type="button" data-rain="80" data-river="15.6"><b><i class="ti ti-cloud-storm"></i> Heavy rain</b><span>80 mm/hr · river normal</span></button>
+    <button class="preset-chip" type="button" data-rain="10" data-river="16.5"><b><i class="ti ti-wave-sine"></i> River at bank</b><span>16.5 m · 500 m³/s</span></button>
+    <button class="preset-chip" type="button" data-rain="30" data-river="18.63"><b><i class="ti ti-alert-triangle"></i> Major flood</b><span>18.63 m · ≈ Jan 2021 flood</span></button>
+  </div>
   <div class="sim-row">
     <div class="sim-label-row">
-      <span class="sim-label-text"><i class="ti ti-cloud-rain" style="font-size:13px;color:#0284c7;"></i> ปริมาณฝน</span>
+      <span class="sim-label-text"><i class="ti ti-cloud-rain" style="font-size:13px;color:#0284c7;"></i> Rainfall</span>
       <span class="sim-cur-val"><span id="vRain">40</span><span class="sim-cur-unit"> mm/hr</span></span>
     </div>
     <div class="sim-track-wrap">
-      <input type="range" id="sRain" class="sim-slider" min="0" max="500" value="40" step="1">
+      <input type="range" id="sRain" class="sim-slider" min="0" max="500" value="40" step="1" aria-label="Rainfall, mm per hour">
       <span class="sim-warn-mark" style="left:calc(9px + (100% - 18px) * .06)" data-warn="⚠ 30"></span>
     </div>
     <div class="sim-scale"><span style="left:9px">0</span><span style="left:calc(9px + (100% - 18px) * .25)">125</span><span style="left:calc(9px + (100% - 18px) * .5)">250</span><span style="left:calc(9px + (100% - 18px) * .75)">375</span><span style="left:calc(100% - 9px)">500</span></div>
-    <p class="sim-hint">≥ 30 mm/hr = เสี่ยงน้ำท่วมฉับพลัน</p>
+    <p class="sim-hint">30 mm/hr or more = flash-flood risk</p>
   </div>
   <div class="sim-row">
     <div class="sim-label-row">
-      <span class="sim-label-text"><i class="ti ti-wave-sine" style="font-size:13px;color:#0284c7;"></i> ระดับน้ำแม่น้ำปัตตานี</span>
-      <span class="sim-cur-val"><span id="vRiver">15.2</span><span class="sim-cur-unit"> ม.รทก. · <span id="vRiverFlow">≈ 82</span> m³/s</span></span>
+      <span class="sim-label-text"><i class="ti ti-wave-sine" style="font-size:13px;color:#0284c7;"></i> Pattani River level</span>
+      <span class="sim-cur-val"><span id="vRiver">15.20</span><span class="sim-cur-unit"> m · <span id="vRiverFlow">≈ 82</span> m³/s</span></span>
     </div>
     <div class="sim-track-wrap">
-      <input type="range" id="sRiver" class="sim-slider" min="15" max="19" value="15.2" step="0.05">
-      <span class="sim-warn-mark" style="left:calc(9px + (100% - 18px) * .375)" data-warn="⚠ ตลิ่ง 16.5"></span>
+      <input type="range" id="sRiver" class="sim-slider" min="15" max="19" value="15.2" step="0.05" aria-label="Pattani River level, metres above sea level">
+      <span class="sim-warn-mark" style="left:calc(9px + (100% - 18px) * .375)" data-warn="⚠ bank 16.5"></span>
     </div>
     <div class="sim-scale"><span style="left:9px">15</span><span style="left:calc(9px + (100% - 18px) * .25)">16</span><span style="left:calc(9px + (100% - 18px) * .5)">17</span><span style="left:calc(9px + (100% - 18px) * .75)">18</span><span style="left:calc(100% - 9px)">19</span></div>
-    <p class="sim-hint">≥ +16.50 ม.รทก. (500 m³/s) = ล้นตลิ่ง · สถานี X.40A ยะลา (รวมน้ำเขื่อนบางลางแล้ว)</p>
+    <p class="sim-hint"><span id="rb3dLevel">Low — safe</span> · gauge X.40A, Yala (metres above sea level; includes Bang Lang Dam releases)</p>
   </div>
 
-  <!-- ระยะเวลาจำลอง (เหมือนหน้า 2D) -->
-  <div class="sim-row" style="margin-bottom:12px;">
-    <div class="sim-label-row" style="margin-bottom:7px;">
-      <span class="sim-label-text"><i class="ti ti-clock" style="font-size:13px;color:#0284c7;"></i> ระยะเวลาจำลอง</span>
-      <span style="font-size:11px;color:var(--ink-400);">ยิ่งนาน น้ำยิ่งแผ่กว้าง</span>
-    </div>
-    <div class="sim-duration-group" id="durGroup3d">
-      <button class="btn-sim-duration active" data-hours="24">24 ชม.</button>
-      <button class="btn-sim-duration" data-hours="72">3 วัน</button>
-      <button class="btn-sim-duration" data-hours="168">7 วัน</button>
-    </div>
+  <button id="bSim" class="bigbtn"><i class="ti ti-player-play"></i> Run simulation</button>
+  <div id="verdict" class="verdict v-safe"><i class="ti ti-shield-check"></i> <span id="vText">No flooding</span></div>
+  <div class="result-tiles">
+    <div class="result-tile"><div class="lab">Flooded land · now</div><div class="num"><span id="oPct">0</span><small>%</small></div></div>
+    <div class="result-tile"><div class="lab">Typical depth · now</div><div class="num"><span id="oDep">0</span><small>m</small></div></div>
   </div>
-
-  <!-- สถานะแม่น้ำปัตตานี (เหมือนหน้า 2D) -->
-  <div class="sim-river-box">
-    <div class="sim-river-head">
-      <span><i class="ti ti-wave-sine" style="font-size:12px;"></i> สถานะแม่น้ำปัตตานี</span>
-      <span id="rb3dLevel" class="sim-river-val">ปกติ (50%)</span>
-    </div>
-    <div class="sim-river-track">
-      <div id="rb3dBar" class="sim-river-fill" style="width:50%;"></div>
-    </div>
-  </div>
-
-  <div class="row2">
-    <button id="bSim" class="bigbtn"><i class="ti ti-player-play"></i> จำลองน้ำท่วม</button>
-  </div>
-  <div id="verdict" class="verdict v-safe"><i class="ti ti-shield-check"></i> <span id="vText">ยังไม่ท่วม</span></div>
-  <div class="stat"><span>พื้นที่ท่วม <b id="oPct">0</b>%</span><span>ลึกทั่วไป <b id="oDep">0</b> ม.</span></div>
   <div id="vThr" class="vthr"></div>
-  <div class="sim-disclaimer">
-    <i class="ti ti-alert-triangle"></i>
-    <span>ผลเป็นระดับ <b>screening (เบื้องต้น)</b> บน DEM FABDEM 30 ม. (ความสูง ±5 ม.) — บอกลำดับท่วมก่อน-หลัง ทิศทางน้ำ และพื้นที่เสี่ยงได้ <b>ยังไม่ใช่การพยากรณ์ระดับน้ำเชิง hydrodynamic จริง</b> · ค่า % พื้นที่และความลึก calibrate กับเหตุการณ์ พ.ย. 2568</span>
+
+  <details class="sim-more">
+    <summary><i class="ti ti-adjustments"></i> More options <i class="ti ti-chevron-down"></i></summary>
+    <div class="sim-more-body">
+      <div class="sim-row" style="margin-bottom:12px;">
+        <div class="sim-label-row" style="margin-bottom:7px;">
+          <span class="sim-label-text"><i class="ti ti-clock" style="font-size:13px;color:#0284c7;"></i> Duration</span>
+          <span style="font-size:11px;color:var(--ink-400);">longer = water spreads further</span>
+        </div>
+        <div class="sim-duration-group" id="durGroup3d">
+          <button class="btn-sim-duration active" data-hours="24">24 h</button>
+          <button class="btn-sim-duration" data-hours="72">3 days</button>
+          <button class="btn-sim-duration" data-hours="168">7 days</button>
+        </div>
+      </div>
+      <button id="bLive" class="live-btn"><i class="ti ti-rss" style="font-size:13px;"></i> Use today's live rainfall</button>
+      <div id="liveStatus" class="live-status">Bang Lang Dam + Yala rainfall (ThaiWater · Open-Meteo). The river level is set by hand — there is no live feed for gauge X.40A yet.</div>
+    </div>
+  </details>
+
+  <div class="reliability-line">
+    <i class="ti ti-info-triangle"></i>
+    <span>Screening tool on 30 m terrain data — good for <b>which areas flood first</b>, not exact depths. <button class="link-btn" type="button" data-open-about>How reliable is this?</button></span>
   </div>
   </div><!-- /.card-body -->
 </div>
 
   </div><!-- /.map3d-wrap -->
 
-  <!-- แถบเวลาด้านล่าง (เหมือนหน้า 2D) -->
+  <!-- Timeline (same as the 2D page) -->
   <div class="timeline">
-    <button id="tlPlay" class="btn-play"><i class="ti ti-player-play" style="font-size:16px;"></i> <span id="tlPlayTxt">เล่นจำลองน้ำท่วม</span></button>
-    <button id="bReset2" class="btn-drain" title="น้ำลด"><i class="ti ti-trending-down" style="font-size:15px;"></i> น้ำลด</button>
+    <button id="tlPlay" class="btn-play"><i class="ti ti-player-play" style="font-size:16px;"></i> <span id="tlPlayTxt">Play flood</span></button>
+    <button id="bReset2" class="btn-drain" title="Let the water recede"><i class="ti ti-trending-down" style="font-size:15px;"></i> Recede</button>
     <div class="track">
-      <input type="range" id="tlSld" min="0" max="100" value="0" step="1" class="range-slider">
-      <div class="track-ticks"><span>0 ชม.</span><span>6</span><span>12</span><span>18</span><span>24 ชม.</span></div>
+      <input type="range" id="tlSld" min="0" max="100" value="0" step="1" class="range-slider" aria-label="Flood progress">
+      <div class="track-ticks"><span>0 h</span><span>6</span><span>12</span><span>18</span><span>24 h</span></div>
     </div>
-    <span id="tlPct" class="time-label">0%</span>
+    <span id="tlPct" class="time-label" title="Flood progress">0%</span>
   </div>
 </div><!-- /.app -->
 
 <script src="assets/nav.js"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
-<!-- unpkg ล่ม/โหลดพลาด → สลับไป jsdelivr (ไฟล์ npm เดียวกัน SRI เดิม) — กันหน้าขาวทั้งจอ -->
+<!-- unpkg down → fall back to jsdelivr (same npm file, same SRI) so the page never goes blank -->
 <script>window.maplibregl||document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"><\/script>')</script>
 <script src="assets/live_status.js"></script>
+<script src="assets/basemap.js"></script>
+<script src="assets/about.js"></script>
 <script>
-// escape ค่าจากข้อมูลภายนอกก่อนใส่ HTML popup — กัน XSS
+// escape values from external data before putting them in popups — prevents XSS
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
-// เปิด/ปิดแผงจำลอง — เริ่มต้นซ่อนแผง โชว์ปุ่ม CTA (หน้าแรกสะอาด)
+// Scenario panel: open by default on wide screens, CTA button brings it back after closing
 (function(){
   var panel=document.getElementById('simCtrl'), cta=document.getElementById('openSim'), x=document.getElementById('closeSim');
   if(!panel||!cta) return;
   function open(){ panel.classList.remove('is-hidden'); cta.classList.add('is-hidden'); document.body.classList.add('sim-open'); }
   function close(){ panel.classList.add('is-hidden'); cta.classList.remove('is-hidden'); document.body.classList.remove('sim-open'); }
   cta.onclick=open; if(x) x.onclick=close;
+  if(window.innerWidth>760) open(); else close();
 })();
 
-// นาฬิกา header (ให้เหมือนแดชบอร์ด)
-(function(){ var el=document.getElementById('clock'); if(!el) return;
-  var pad=n=>String(n).padStart(2,'0');
-  function tick(){ var d=new Date(); el.textContent=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds()); }
-  tick(); setInterval(tick,1000);
+// Quick scenarios: set both inputs, then run
+(function(){
+  var presets=[].slice.call(document.querySelectorAll('#presetRow .preset-chip'));
+  var rain=document.getElementById('sRain'), river=document.getElementById('sRiver'), run=document.getElementById('bSim');
+  var setting=false;
+  function mark(btn){ presets.forEach(function(b){ b.classList.toggle('active', b===btn); }); }
+  presets.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      setting=true;
+      rain.value=btn.dataset.rain; rain.dispatchEvent(new Event('input'));
+      river.value=btn.dataset.river; river.dispatchEvent(new Event('input'));
+      setting=false; mark(btn); run.click();
+    });
+  });
+  [rain,river].forEach(function(s){ s.addEventListener('input', function(){ if(!setting) mark(null); }); });
 })();
 
-// ===== คืนค่าสไลเดอร์จากหน้า 2D ทันที (ไม่ต้องรอแผนที่โหลด) + บันทึกเมื่อปรับ =====
+// ===== Restore slider values from the 2D page immediately (no need to wait for the map) + save on change =====
 (function restoreSlidersEarly(){
   var sR=document.getElementById('sRain'), sV=document.getElementById('sRiver');
   var lR=document.getElementById('vRain'), lV=document.getElementById('vRiver');
@@ -285,20 +260,14 @@ function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function 
   [sR,sV].forEach(function(s){ s&&s.addEventListener('input',save); });
 })();
 
+// Basemap: OpenFreeMap vector tiles with English labels (falls back to OSM raster — see assets/basemap.js)
 const map = new maplibregl.Map({
   container: 'map',
-  style: {
-    version: 8,
-    glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
-    sources: {
-      osm: { type:'raster', tiles:['https://a.tile.openstreetmap.org/{z}/{x}/{y}.png',
-             'https://b.tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize:256,
-             attribution:'© OpenStreetMap' }
-    },
-    layers: [{ id:'osm', type:'raster', source:'osm' }]
-  },
+  style: YalaBasemap.styleUrl,
+  attributionControl: false,
   center: [101.2845, 6.547], zoom: 14.2, pitch: 58, bearing: -22, maxZoom: 19
 });
+YalaBasemap.watchFallback(map);
 map.addControl(new maplibregl.NavigationControl({ visualizePitch:true }), 'bottom-right');  // เลี่ยงชนปุ่ม 2D/3D บนแผนที่
 map.addControl(new maplibregl.AttributionControl({ compact:true }), 'bottom-left');
 
@@ -327,11 +296,11 @@ async function buildScene() {
   try {
     bj = await (await fetch('data/yala_buildings.geojson')).json();
   } catch (err) {
-    console.error('โหลดอาคาร 3D ไม่สำเร็จ — เปิดผ่าน dev server หรือไม่?', err);
+    console.error('3D buildings failed to load — is the site served by a web server?', err);
     var ed = document.getElementById('err3d'); if (ed) ed.style.display = 'block';
     return;
   }
-  document.getElementById('bCount').textContent = bj.features.length.toLocaleString();
+  document.getElementById('bCount').textContent = bj.features.length.toLocaleString('en-US');
   map.addSource('buildings', { type:'geojson', data: bj });
   map.addLayer({
     id:'buildings-3d', type:'fill-extrusion', source:'buildings',
@@ -369,15 +338,15 @@ async function buildScene() {
     map.addLayer({ id:'pumps-pt', type:'circle', source:'pumps',
       paint:{ 'circle-radius':['interpolate',['linear'],['zoom'],12,4.5,16,7,19,10],
         'circle-color':'#0284c7', 'circle-stroke-color':'#fff', 'circle-stroke-width':2 } });
-    document.getElementById('mhCount') && (document.getElementById('mhCount').textContent = mh.features.length.toLocaleString());
+    document.getElementById('mhCount') && (document.getElementById('mhCount').textContent = mh.features.length.toLocaleString('en-US'));
     // popup คลิกสถานีสูบ
     map.on('click', 'pumps-pt', e => {
       const p = e.features[0].properties;
       new maplibregl.Popup({ offset: 12 }).setLngLat(e.lngLat).setHTML(
-        '<b>' + esc(p.name || 'สถานีสูบน้ำ') + '</b><br>เครื่องสูบ: <b>' + esc(p.pump_count || '-') + '</b> เครื่อง' +
-        (p.pump_on != null ? ' (เปิด ' + esc(p.pump_on) + ')' : '') +
-        '<br>อัตราสูบรวม: <b>' + (p.flow_total != null ? esc(p.flow_total) : '-') + '</b> ลบ.ม./วิ' +
-        '<br>ประตูระบายน้ำ: ' + esc(p.gate_count || '-') + '<br>ผู้ดูแล: ' + esc(p.contact || '-')
+        '<b>Pump station ' + esc(p.name || '') + '</b><br>Pumps: <b>' + esc(p.pump_count || '-') + '</b>' +
+        (p.pump_on != null ? ' (' + esc(p.pump_on) + ' running)' : '') +
+        '<br>Total capacity: <b>' + (p.flow_total != null ? esc(p.flow_total) : '-') + '</b> m³/s' +
+        '<br>Floodgates: ' + esc(p.gate_count || '-') + '<br>Operator: ' + esc(p.contact || '-')
       ).addTo(map);
     });
     map.on('mouseenter', 'pumps-pt', () => map.getCanvas().style.cursor = 'pointer');
@@ -388,7 +357,7 @@ async function buildScene() {
     if (tP) tP.onchange = () => { vis('pumps-pt', tP.checked); vis('pumps-halo', tP.checked); };
     if (tM) tM.onchange = () => vis('manholes-pt', tM.checked);
     if (tW) tW.onchange = () => vis('muni-waterways-fill', tW.checked);
-  } catch (e) { console.warn('โหลดชั้นโครงสร้างระบายน้ำไม่ได้', e); }
+  } catch (e) { console.warn('Drainage layers failed to load', e); }
 
   // ===== โมเดลน้ำท่วม interactive + ผิวน้ำ 3D cinematic =====
   // ปรับ ฝน/แม่น้ำ/เขื่อน → คำนวณ "ระดับน้ำ (stage)" → connectivity-flood บน DEM 30 ม.จริง
@@ -448,11 +417,13 @@ async function buildScene() {
     const hk=[], hv=[];
     const hpush=(k,v)=>{let i=hk.length;hk.push(k);hv.push(v);while(i>0){const p=(i-1)>>1;if(hk[p]<=hk[i])break;const a=hk[p];hk[p]=hk[i];hk[i]=a;const b=hv[p];hv[p]=hv[i];hv[i]=b;i=p;}};
     const hpop=()=>{const tv=hv[0],n=hk.length-1;hk[0]=hk[n];hv[0]=hv[n];hk.pop();hv.pop();let i=0;while(true){const l=2*i+1,r=l+1;let s=i;if(l<hk.length&&hk[l]<hk[s])s=l;if(r<hk.length&&hk[r]<hk[s])s=r;if(s===i)break;const a=hk[s];hk[s]=hk[i];hk[i]=a;const b=hv[s];hv[s]=hv[i];hv[i]=b;i=s;}return tv;};
-    // seed การไหลจาก "ทางน้ำจริง" (channel) + เซลล์ต่ำสุด → น้ำขึ้นจากแม่น้ำ/คลองจริง
-    for(let i=0;i<N;i++){ if(channelSet[i] || ground[i]<=seedLevel){ arrival[i]=ground[i]; hpush(ground[i],i); } }
-    const DXp=[-1,1,0,0], DYp=[0,0,-1,1];
+    // seed การไหลจาก "ทางน้ำจริง" (channel) เท่านั้น — กฎเดียวกับทุก engine + npm test (flood_response.json → engine)
+    // ไม่มี channel ในกริด → ใช้เซลล์ต่ำสุดแทน (ไฟล์ DEM รุ่นเก่า)
+    const hasChannel = !!(G.channel && G.channel.length);
+    for(let i=0;i<N;i++){ if(hasChannel ? channelSet[i] : ground[i]<=seedLevel){ arrival[i]=ground[i]; hpush(ground[i],i); } }
+    const DXp=[-1,1,0,0,-1,1,-1,1], DYp=[0,0,-1,1,-1,-1,1,1];   // 8 ทิศ เหมือน engine อื่น
     while(hk.length){ const cur=hpop(), ca=arrival[cur], r=(cur/NC)|0, c=cur%NC;
-      for(let d=0;d<4;d++){ const rr=r+DYp[d], cc=c+DXp[d]; if(rr<0||cc<0||rr>=NR||cc>=NC)continue;
+      for(let d=0;d<8;d++){ const rr=r+DYp[d], cc=c+DXp[d]; if(rr<0||cc<0||rr>=NR||cc>=NC)continue;
         const ni=rr*NC+cc, a=ca>ground[ni]?ca:ground[ni]; if(a<arrival[ni]){ arrival[ni]=a; hpush(a,ni); } } }
 
     // --- mesh (vertex = ศูนย์กลางเซลล์) ---
@@ -564,7 +535,7 @@ async function buildScene() {
       let cum=0, med=0; const tgt=land*0.5;   // median = ลึกทั่วไปของพื้นที่ท่วม
       for(let b=0;b<130;b++){ cum+=HB[b]; if(cum>=tgt){ med=b/10; break; } }
       const landPct=100*land/N;
-      if(elPct) elPct.textContent=(100*wet/N).toFixed(1);
+      if(elPct) elPct.textContent=landPct.toFixed(1);   // land only — the river channel itself is not 'flooded'
       if(elDep) elDep.textContent=med.toFixed(2);
       if(tlSld && playing) tlSld.value=(pgr*100).toFixed(0);
       if(tlPct) tlPct.textContent=Math.round(pgr*100)+'%';
@@ -578,19 +549,21 @@ async function buildScene() {
       const rain=+(sR?sR.value:0), riverLv=+(sV?sV.value:LMIN);
       const margin=st-frOnset;
       if(margin>=0){   // ===== ท่วมแล้ว =====
-        const sev = landPct>=12 ? 'รุนแรง' : (landPct>=4 ? 'ปานกลาง' : 'เริ่มท่วม');
+        const sev = landPct>=12 ? 'severe' : (landPct>=4 ? 'moderate' : 'starting');
         elVer.className='verdict v-flood';
-        elVText.innerHTML='น้ำท่วม ('+sev+') — ลึกทั่วไป <b>'+med.toFixed(2)+' ม.</b>';
-        elVThr.innerHTML='เกินเกณฑ์เริ่มท่วมมา <b>'+margin.toFixed(2)+' ม.</b> · ระดับน้ำในเมือง ~<b>+'+st.toFixed(1)+' ม.รทก</b>';
+        elVer.querySelector('.ti').className='ti ti-alert-triangle';
+        elVText.innerHTML='Flooding ('+sev+') — typical depth <b>'+med.toFixed(2)+' m</b> at peak';
+        elVThr.innerHTML='<b>'+margin.toFixed(2)+' m</b> above the flooding threshold · city water level ~<b>'+st.toFixed(1)+' m above sea level</b>';
       } else {         // ===== ยังไม่ท่วม → บอกว่าต้องถึงเท่าไหร่ =====
         const near = margin>-0.4;
         elVer.className='verdict '+(near?'v-watch':'v-safe');
-        elVText.innerHTML=(near?'เฝ้าระวัง — ใกล้ท่วม':'ยังไม่ท่วม')+' (อีก <b>'+(-margin).toFixed(2)+' ม.</b> ถึงเกณฑ์)';
+        elVer.querySelector('.ti').className='ti '+(near?'ti-alert-circle':'ti-shield-check');
+        elVText.innerHTML=(near?'Watch — close to flooding':'No flooding')+' (<b>'+(-margin).toFixed(2)+' m</b> below the threshold)';
         const tR=thresholdFor('river',rain,riverLv), tN=thresholdFor('rain',rain,riverLv);
         const parts=[];
-        if(tR!=null) parts.push('แม่น้ำ ≥ <b>+'+tR.toFixed(2)+' ม. ('+Math.round(flowOf(tR))+' m³/s)</b>');
-        if(tN!=null) parts.push('ฝน ≥ <b>'+Math.round(tN)+' มม./ชม.</b>');
-        elVThr.innerHTML = parts.length ? ('เริ่มท่วมเมื่อ (ที่ค่าอื่นปัจจุบัน): '+parts.join(' หรือ ')) : '';
+        if(tR!=null) parts.push('river ≥ <b>'+tR.toFixed(2)+' m ('+Math.round(flowOf(tR))+' m³/s)</b>');
+        if(tN!=null) parts.push('rain ≥ <b>'+Math.round(tN)+' mm/hr</b>');
+        elVThr.innerHTML = parts.length ? ('Flooding starts at (other inputs unchanged): '+parts.join(' or ')) : '';
       }
     }
 
@@ -605,8 +578,8 @@ async function buildScene() {
       const bar=document.getElementById('rb3dBar'), lab=document.getElementById('rb3dLevel');
       const q=Math.round(flowOf(h));
       if(bar) bar.style.width = Math.min(100, Math.max(0,(h-LMIN)/(LMAX-LMIN)*100)).toFixed(0) + '%';
-      const l = h<15.5?'ต่ำ — ปลอดภัย':h<16.2?'ปกติ':h<BANKLV?'สูงกว่าปกติ':h<17.2?'ล้นตลิ่ง ⚠':'ท่วมหนัก ⚠';
-      if(lab) lab.textContent = l + ' (+' + h.toFixed(2) + ' ม. · ' + q + ' m³/s)';
+      const l = h<15.5?'Low — safe':h<16.2?'Normal':h<BANKLV?'Above normal':h<17.2?'Over the bank ⚠':'Major flood ⚠';
+      if(lab) lab.textContent = l;
     }
     // --- UI สไลเดอร์ + ปุ่ม + ไทม์ไลน์ ---
     const sRain=document.getElementById('sRain'), sRiver=document.getElementById('sRiver');
@@ -645,7 +618,7 @@ async function buildScene() {
     const bSim=document.getElementById('bSim'), bReset=document.getElementById('bReset2');
     const tlPlay=document.getElementById('tlPlay'), tlSld=document.getElementById('tlSld'), tlPct=document.getElementById('tlPct');
     const tlIco=tlPlay?tlPlay.querySelector('i'):null, tlTxt=document.getElementById('tlPlayTxt');
-    function tlPlayUI(on){ if(tlIco)tlIco.className=on?'ti ti-player-pause':'ti ti-player-play'; if(tlTxt)tlTxt.textContent=on?'หยุด':'เล่นจำลองน้ำท่วม'; }
+    function tlPlayUI(on){ if(tlIco)tlIco.className=on?'ti ti-player-pause':'ti ti-player-play'; if(tlTxt)tlTxt.textContent=on?'Pause':'Play flood'; }
 
     function startPlay(toPgr){ pgrFrom=pgr; pgrTo=toPgr; playStart=performance.now(); playing=true; visible=true;
       tlPlayUI(true); map.triggerRepaint(); }
@@ -663,21 +636,21 @@ async function buildScene() {
     // ใช้ตัวดึงข้อมูลกลางจาก live_status.js (รวม fallback หลายชั้น + แคช + ป้ายสถานะ header)
     const bLive=document.getElementById('bLive'), liveStatus=document.getElementById('liveStatus');
     if(bLive) bLive.onclick=async()=>{
-      bLive.disabled=true; bLive.innerHTML='<i class="ti ti-loader"></i> กำลังดึง...';
+      bLive.disabled=true; bLive.innerHTML='<i class="ti ti-loader"></i> Fetching…';
       const rep = window.YalaLive ? await YalaLive.fetchLive() : {source:'none',data:null};
       const damRel = rep.data ? rep.data.released : null;   // อัตราระบายเขื่อนจริง (m³/s) — ข้อมูลประกอบ (รวมอยู่ในระดับแม่น้ำแล้ว)
       const rain = rep.data ? rep.data.rainfall : null;
       if(rain!=null){ sRain.value=Math.min(500,Math.max(0,Math.round(rain))); sRain.dispatchEvent(new Event('input')); }
       const cached = rep.source==='cache';
-      const t=new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+      const t=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
       liveStatus.innerHTML = (damRel!=null||rain!=null)
-        ? (cached?'ข้อมูลล่าสุด '+YalaLive.fmtTime(rep.ts)+' (แคช) · ':'ค่าจริง '+t+' · ')+'ฝน '+(rain!=null?rain.toFixed(1)+' mm/hr':'–')+' · เขื่อนบางลางระบาย '+(damRel!=null?damRel.toFixed(0)+' m³/s':'–')+' → ตั้งระดับแม่น้ำ แล้วกด "จำลอง"'
-        : 'เชื่อมต่อ API ไม่ได้ (อาจออฟไลน์/CORS)';
-      bLive.disabled=false; bLive.innerHTML='<i class="ti ti-rss" style="font-size:13px;"></i> ดึงค่าปัจจุบันจริง';
+        ? (cached?'Last data '+YalaLive.fmtTime(rep.ts)+' (cached) · ':'Live at '+t+' · ')+'rain '+(rain!=null?rain.toFixed(1)+' mm/hr':'–')+' · Bang Lang Dam release '+(damRel!=null?damRel.toFixed(0)+' m³/s':'–')+' → set the river level, then press "Run simulation"'
+        : 'Could not reach the live-data API (offline or blocked)';
+      bLive.disabled=false; bLive.innerHTML='<i class="ti ti-rss" style="font-size:13px;"></i> Use today\'s live rainfall';
     };
     // ตรวจสถานะการเชื่อมต่อตอนเปิดหน้า (อัปเดตเฉพาะป้าย header + แคช — ไม่ยุ่งกับสไลเดอร์)
     if(window.YalaLive) YalaLive.fetchLive();
-  } catch(e){ console.warn('โมเดลน้ำ 3D ใช้ไม่ได้ (ตรวจ dem_grid.json / WebGL)', e); }
+  } catch(e){ console.warn('3D water model unavailable (check dem_grid.json / WebGL)', e); }
 }
 // ยิงหลายทางกัน 'load' ไม่ทำงาน (เช่นตอนฝังใน iframe/modal ที่เริ่มซ่อนอยู่)
 map.on('load', buildScene);

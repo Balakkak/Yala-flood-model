@@ -33,7 +33,7 @@
     });
     var group = L.layerGroup([overlay]);
     if (typeof layerControl !== "undefined")
-      layerControl.addOverlay(group, "ผลจำลอง LISFLOOD-FP 2D (hydrodynamic)");
+      layerControl.addOverlay(group, "LISFLOOD-FP 2D model run (hydrodynamic)");
 
     // --- แผงควบคุม (สร้างเอง) ---
     var panel = document.createElement("div");
@@ -45,11 +45,11 @@
       '<div class="lf-row">' +
         '<button class="lf-play" id="lfPlay"><i class="ti ti-player-play"></i></button>' +
         '<input type="range" class="lf-slider" id="lfSld" min="0" max="' + (m.frames.length - 1) + '" value="0" step="1">' +
-        '<span class="lf-time" id="lfTime">0 ชม.</span>' +
+        '<span class="lf-time" id="lfTime">0 h</span>' +
       '</div>' +
       '<div class="lf-stats">' +
-        '<span>พื้นที่ท่วม <b id="lfPct">0</b>%</span>' +
-        '<span>ความลึก P95 <b id="lfDepth">0</b> ม.</span>' +
+        '<span>Flooded <b id="lfPct">0</b>%</span>' +
+        '<span>Depth (95th pct) <b id="lfDepth">0</b> m</span>' +
       '</div>';
     document.body.appendChild(panel);
 
@@ -67,7 +67,7 @@
       var f = m.frames[cur];
       overlay.setUrl(base + f.file);
       sld.value = cur;
-      tlab.textContent = f.t_hours + " ชม.";
+      tlab.textContent = f.t_hours + " h";
       pct.textContent = f.flooded_pct;
       depth.textContent = (f.depth_p95 != null ? f.depth_p95 : f.max_depth);
     }

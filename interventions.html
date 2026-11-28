@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <script src="assets/auth.js"></script>
   <script src="assets/shared_data.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>โครงสร้างที่ควรแก้ · ลดน้ำท่วมเมืองยะลา</title>
+  <title>Plan Flood Defences · Yala Flood GIS</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous"
         onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous"
@@ -17,14 +17,14 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.44.0/dist/tabler-icons.min.css" integrity="sha384-ccZHbezhtZWmNy0cg8odL0D/jFU5k5HIls9y78Qd6lWor7rpvFIZtK0fTFG4z456" crossorigin="anonymous">
   <link rel="stylesheet" href="assets/styles.css">
   <style>
-    /* การ์ดขั้นตอน */
+    /* step list */
     .steps { list-style:none; margin:0; padding:0; counter-reset:s; }
     .steps li { position:relative; padding:6px 0 6px 30px; font-size:12px; color:var(--ink-700); line-height:1.45; border-top:1px solid #f1f5f9; }
     .steps li:first-child { border-top:none; }
     .steps li::before { counter-increment:s; content:counter(s); position:absolute; left:0; top:6px;
       width:20px; height:20px; border-radius:50%; background:#0ea5e9; color:#fff; font-size:11px;
       font-weight:700; display:grid; place-items:center; }
-    /* รายการมาตรการจัดอันดับ */
+    /* ranked measures */
     .rec { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:9px; }
     .rec-head { display:flex; align-items:center; gap:7px; margin-bottom:4px; }
     .rec-pri { flex:0 0 auto; width:22px; height:22px; border-radius:6px; background:#0c3b6e; color:#fff;
@@ -39,7 +39,7 @@
     .rec .measure { color:var(--ink-900); font-weight:600; }
     .ba { display:flex; align-items:center; gap:10px; margin:10px 0; }
     .ba .box { flex:1; text-align:center; padding:9px; border-radius:9px; border:1px solid var(--line); }
-    .ba .box .n { font-size:22px; font-weight:700; font-family:'Inter',sans-serif; line-height:1; }
+    .ba .box .n { font-size:22px; font-weight:700; font-family:'Inter','Sarabun',sans-serif; line-height:1; }
     .ba .b0 { background:#fef2f2; } .ba .b0 .n { color:#b91c1c; }
     .ba .b1 { background:#ecfdf5; } .ba .b1 .n { color:#047857; }
     .ba .arr { color:var(--ink-400); font-size:18px; }
@@ -51,12 +51,12 @@
       background:linear-gradient(90deg,#bae6fd,#38bdf8,#0c4a6e); }
     .iv-flood { image-rendering:pixelated; image-rendering:crisp-edges; }
     #map3d canvas { outline:none; }
-    /* มุมมอง 2D/3D */
+    /* 2D/3D view toggle */
     .vw-toggle { position:absolute; top:14px; right:14px; z-index:620; display:flex; gap:0;
       background:#fff; border:1px solid var(--line); border-radius:9px; overflow:hidden; box-shadow:var(--shadow-md); }
     /* ปุ่มซูม/เข็มทิศของแผนที่ 3D (มุมขวาบน) — เลื่อนลงพ้นปุ่มสลับ 2D/3D */
     #map3d .maplibregl-ctrl-top-right { top:48px; }
-    .vw-toggle button { border:none; background:#fff; color:var(--ink-600); font:600 12px 'Sarabun',sans-serif;
+    .vw-toggle button { border:none; background:#fff; color:var(--ink-600); font:600 12px 'Inter','Sarabun',sans-serif;
       padding:6px 14px; cursor:pointer; }
     .vw-toggle button.active { background:#0c3b6e; color:#fff; }
     /* แถบสลับ ก่อน/เทียบ/หลัง + swipe */
@@ -64,14 +64,14 @@
       display:flex; align-items:center; gap:12px; background:rgba(255,255,255,.96); border:1px solid var(--line);
       border-radius:12px; box-shadow:var(--shadow-md); padding:8px 14px; }
     .cmp-modes { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
-    .cmp-modes button { border:none; background:#fff; color:var(--ink-600); font:600 12px 'Sarabun',sans-serif;
+    .cmp-modes button { border:none; background:#fff; color:var(--ink-600); font:600 12px 'Inter','Sarabun',sans-serif;
       padding:5px 12px; cursor:pointer; }
     .cmp-modes button.active { background:#0ea5e9; color:#fff; }
-    .cmp-swipe { display:flex; align-items:center; gap:8px; font:600 11px 'Sarabun',sans-serif; }
+    .cmp-swipe { display:flex; align-items:center; gap:8px; font:600 11px 'Inter','Sarabun',sans-serif; }
     .cmp-swipe .lab-b { color:#b91c1c; } .cmp-swipe .lab-a { color:#047857; }
     .cmp-swipe input[type=range] { width:150px; accent-color:#0ea5e9; cursor:ew-resize; }
     /* ป้ายก่อน/หลังบนแผนที่ */
-    .cmp-side { position:absolute; top:54px; z-index:610; font:700 12px 'Sarabun',sans-serif;
+    .cmp-side { position:absolute; top:54px; z-index:610; font:700 12px 'Inter','Sarabun',sans-serif;
       padding:3px 10px; border-radius:999px; box-shadow:var(--shadow-sm); pointer-events:none; }
     .cmp-side.b { left:14px; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; }
     .cmp-side.a { right:14px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; }
@@ -98,7 +98,7 @@
     /* หลอดผลรวม (การ์ดใต้ "วิธีวิเคราะห์") — สเกล 100% ของปริมาตรน้ำท่วม:
        ฝั่งซ้ายสีแดง = ส่วนที่ยังท่วม · ฝั่งขวาสีเขียว = ส่วนที่มาตรการลดได้ */
     .tot-labs { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:5px;
-      font:600 11.5px 'Sarabun',sans-serif; }
+      font:600 11.5px 'Inter','Sarabun',sans-serif; }
     .tl-red { color:#dc2626; } .tl-red b { font:800 15px 'Inter','Sarabun',sans-serif; }
     .tl-green { color:#059669; } .tl-green b { font:800 15px 'Inter','Sarabun',sans-serif; }
     .tot-bar { position:relative; height:14px; border-radius:999px; background:#e2e8f0; overflow:hidden; }
@@ -116,39 +116,39 @@
     .cmp-stat { border:1px solid var(--line); border-radius:9px; padding:7px 10px; }
     .cmp-stat .lab { font-size:10.5px; color:var(--ink-500); display:flex; align-items:center; gap:5px; }
     .cmp-stat .vals { display:flex; align-items:baseline; gap:7px; margin-top:2px; }
-    .cmp-stat .vb { font:700 16px 'Inter',sans-serif; color:#b91c1c; }
+    .cmp-stat .vb { font:700 16px 'Inter','Sarabun',sans-serif; color:#b91c1c; }
     .cmp-stat .arr { color:var(--ink-400); font-size:13px; }
-    .cmp-stat .va { font:700 16px 'Inter',sans-serif; color:#047857; }
-    .cmp-stat .cut { margin-left:auto; font:700 11px 'Sarabun',sans-serif; color:#0369a1;
+    .cmp-stat .va { font:700 16px 'Inter','Sarabun',sans-serif; color:#047857; }
+    .cmp-stat .cut { margin-left:auto; font:700 11px 'Inter','Sarabun',sans-serif; color:#0369a1;
       background:#e0f2fe; padding:2px 7px; border-radius:6px; }
     /* การ์ดระดับน้ำ */
     .lvl-readout { font-size:13px; color:var(--ink-700); margin-bottom:10px; }
-    .lvl-readout b { font:700 18px 'Inter',sans-serif; color:#0369a1; }
+    .lvl-readout b { font:700 18px 'Inter','Sarabun',sans-serif; color:#0369a1; }
     .lvl-tag { font-size:10.5px; font-weight:600; padding:2px 7px; border-radius:6px; margin-left:4px; }
     .lvl-tag.onset { background:#fffbeb; color:#b45309; } .lvl-tag.design { background:#fef2f2; color:#b91c1c; }
     .lvl-tag.calm { background:#ecfdf5; color:#047857; }
     .lvl-row { display:flex; align-items:center; gap:9px; margin:7px 0; }
     .lvl-lab { flex:0 0 64px; font-size:11.5px; color:var(--ink-700); display:flex; align-items:center; gap:5px; }
     .lvl-row input[type=range] { flex:1; accent-color:#0ea5e9; cursor:pointer; }
-    .lvl-val { flex:0 0 28px; text-align:right; font:600 11.5px 'Inter',sans-serif; color:var(--ink-600); }
-    .lvl-preset { border:1px solid var(--line); background:#fff; color:var(--ink-700); font:600 11px 'Sarabun',sans-serif;
+    .lvl-val { flex:0 0 28px; text-align:right; font:600 11.5px 'Inter','Sarabun',sans-serif; color:var(--ink-600); }
+    .lvl-preset { border:1px solid var(--line); background:#fff; color:var(--ink-700); font:600 11px 'Inter','Sarabun',sans-serif;
       padding:5px 10px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; }
     .lvl-preset:hover { background:#f1f5f9; }
     .lvl-flow { font-size:11px; color:var(--ink-700); display:inline-flex; align-items:center; gap:5px; cursor:pointer; }
     .lvl-flow input { accent-color:#0ea5e9; }
     .lvl-play { width:100%; margin-top:10px; border:none; border-radius:9px; cursor:pointer;
-      background:#0c3b6e; color:#fff; font:600 13px 'Sarabun',sans-serif; padding:9px 12px;
+      background:#0c3b6e; color:#fff; font:600 13px 'Inter','Sarabun',sans-serif; padding:9px 12px;
       display:flex; align-items:center; justify-content:center; gap:7px; transition:background .15s; }
     .lvl-play:hover { background:#0a2f57; }
     .lvl-play.playing { background:#b91c1c; }
     .lvl-play.playing:hover { background:#991b1b; }
     .lvl-live { width:100%; border:1px solid #bae6fd; background:#f0f9ff; color:#0369a1;
-      font:600 11.5px 'Sarabun',sans-serif; padding:6px 10px; border-radius:8px; cursor:pointer;
+      font:600 11.5px 'Inter','Sarabun',sans-serif; padding:6px 10px; border-radius:8px; cursor:pointer;
       display:flex; align-items:center; justify-content:center; gap:6px; }
     .lvl-live:hover { background:#e0f2fe; } .lvl-live:disabled { opacity:.6; cursor:default; }
     .lvl-livestatus { font-size:10px; color:var(--ink-500); margin:5px 0 9px; line-height:1.4; }
     /* ปุ่มเลือก/ล้างมาตรการทั้งหมดพร้อมกัน */
-    .sel-all { border:1px solid var(--line); background:#fff; color:var(--ink-700); font:600 11px 'Sarabun',sans-serif;
+    .sel-all { border:1px solid var(--line); background:#fff; color:var(--ink-700); font:600 11px 'Inter','Sarabun',sans-serif;
       padding:5px 11px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;
       transition:background .15s,border-color .15s,color .15s; }
     .sel-all:hover { background:#f1f5f9; }
@@ -180,7 +180,7 @@
     .prot-result b { color:#047857; } .prot-result.none { background:#f8fafc; border-color:var(--line); }
     .prot-result.none b { color:var(--ink-600); }
     /* หมุด HTML บนมุมมอง 3D (คอขวด/แก้มลิง) */
-    .iv3d-marker { display:inline-flex; align-items:center; gap:4px; font:700 11px 'Sarabun',sans-serif;
+    .iv3d-marker { display:inline-flex; align-items:center; gap:4px; font:700 11px 'Inter','Sarabun',sans-serif;
       padding:3px 9px; border-radius:999px; box-shadow:var(--shadow-sm); white-space:nowrap; cursor:pointer;
       border:1px solid; transform:translateY(-2px); }
     .iv3d-marker.bottleneck { background:#fff7ed; color:#c2410c; border-color:#fed7aa; }
@@ -188,149 +188,178 @@
     .iv3d-marker.floodgate { background:#f5f3ff; color:#6d28d9; border-color:#ddd6fe; }
     /* รายการมาตรการเชิงข้อมูล (คอขวด/แก้มลิง) ในการ์ด toggle */
     .info-divider { margin:11px 0 8px; padding-top:10px; border-top:1px dashed var(--line);
-      font:600 10.5px 'Sarabun',sans-serif; color:var(--ink-500); display:flex; align-items:flex-start; gap:6px; line-height:1.45; }
+      font:600 10.5px 'Inter','Sarabun',sans-serif; color:var(--ink-500); display:flex; align-items:flex-start; gap:6px; line-height:1.45; }
     .struct-info { display:flex; align-items:flex-start; gap:9px; padding:8px 10px; border:1px dashed var(--line);
       border-radius:10px; margin-bottom:8px; cursor:pointer; transition:background .15s,border-color .15s; }
     .struct-info:hover { background:#f8fafc; border-color:#cbd5e1; }
-    .info-badge { font:600 9.5px 'Sarabun',sans-serif; color:#7c3aed; background:#f5f3ff;
+    .info-badge { font:600 9.5px 'Inter','Sarabun',sans-serif; color:#7c3aed; background:#f5f3ff;
       padding:1px 6px; border-radius:5px; margin-left:3px; vertical-align:middle; }
+    /* step numbers, sticky combined-effect card, foldable cards */
+    .step-num { flex:0 0 auto; width:22px; height:22px; border-radius:50%; background:#0284c7; color:#fff;
+      font-size:12px; font-weight:700; display:grid; place-items:center; }
+    @media (min-width: 901px) {
+      .tot-card { position:sticky; top:-16px; z-index:3; box-shadow:0 -18px 0 0 #f8fafc, 0 6px 16px -8px rgba(15,38,73,.25); }
+    }
+    details.card-fold > summary { cursor:pointer; list-style:none; }
+    details.card-fold > summary::-webkit-details-marker { display:none; }
+    details.card-fold .fold-ico { margin-left:auto; color:var(--ink-400); transition:transform .15s; }
+    details.card-fold[open] .fold-ico { transform:rotate(180deg); }
+    details.card-fold:not([open]) > summary { border-bottom:none; }
+    .legend-box .lg-kinds { display:grid; grid-template-columns:1fr 1fr; gap:3px 10px; }
+    .legend-box .lg-kinds > span { display:flex; align-items:center; gap:5px; }
+    .lvl-val small { font-size:9.5px; color:var(--ink-400); font-weight:500; }
+    .lvl-val { flex:0 0 auto; min-width:58px; }
+    .lvl-lab { flex:0 0 52px; }
+    @media (max-width: 760px) {
+      .legend-box { display:none; }
+    }
   </style>
 </head>
-<body>
+<body class="page-iv">
 <div class="app">
   <header class="app-header">
-    <img class="brand-mark" src="assets/logo.svg" alt="โลโก้ Yala Flood GIS" width="42" height="42">
+    <img class="brand-mark" src="assets/logo.svg" alt="Yala Flood GIS logo" width="38" height="38">
     <div class="brand-text">
-      <h1>ศูนย์เฝ้าระวังและจำลองน้ำท่วม เทศบาลนครยะลา</h1>
-      <p>YALA FLOOD GIS &middot; STRUCTURAL INTERVENTION PLANNING</p>
+      <h1>Yala Flood GIS</h1>
+      <p>Yala City Municipality · flood simulation &amp; planning</p>
     </div>
+    <nav class="nav-windows" aria-label="Main sections">
+      <a id="navFlood" class="nav-win" href="index.html"><i class="ti ti-ripple"></i><span>Flood simulation</span></a>
+      <a id="navIv" class="nav-win" href="interventions.html"><i class="ti ti-shield-half"></i><span>Plan defences</span></a>
+    </nav>
     <div class="header-spacer"></div>
     <div class="header-meta">
-      <div class="nav-windows">
-        <a id="navFlood" class="nav-win" href="index.html">🌊 จำลองน้ำท่วม</a>
-        <a id="navIv" class="nav-win" href="interventions.html">🛠️ แก้โครงสร้าง</a>
-      </div>
-      <span class="chip">EPSG:32647 &middot; UTM 47N</span>
-      <span class="status-pill is-connecting"><span class="status-dot"></span> <span id="statusText">กำลังเชื่อมต่อ…</span></span>
-      <span class="header-clock" id="clock">--:--:--</span>
-      <button id="logoutBtn" class="logout-btn" title="ออกจากระบบ"><i class="ti ti-logout-2"></i> ออก</button>
+      <span class="status-pill is-connecting" title="Live Bang Lang Dam and Yala rainfall data"><span class="status-dot"></span> <span id="statusText">Connecting…</span></span>
+      <button class="icon-btn" type="button" data-open-about title="How reliable is this?" aria-label="How reliable is this?"><i class="ti ti-info-circle"></i></button>
+      <button id="logoutBtn" class="logout-btn" title="Sign out"><i class="ti ti-logout-2"></i><span>Sign out</span></button>
     </div>
   </header>
 
   <div class="app-main">
     <div class="map-col">
       <div class="map-wrap">
-        <div class="map-badge"><i class="ti ti-building-skyscraper"></i> เมือง 3D · จำลองน้ำท่วมเมื่อมีสิ่งก่อสร้าง</div>
+        <div class="map-badge"><i class="ti ti-building-skyscraper"></i> Flooding with your chosen defences</div>
         <div id="map"></div>
         <div id="map3d" style="position:absolute;inset:0;display:none;z-index:500;"></div>
-        <div class="vw-toggle">
+        <div class="vw-toggle" role="group" aria-label="Map view">
           <button id="vw2d">2D</button>
           <button id="vw3d" class="active">3D</button>
         </div>
 
-        <div class="legend-box">
-          <div class="row"><span class="grad"></span> ความลึกน้ำท่วม 0 → 3 ม.</div>
-          <div class="row"><span class="grad" style="background:linear-gradient(90deg,#cfe8ff,#9ec9f0,#f6c66b,#ef8e4d,#d6452e);"></span> ความสูงอาคาร (3D)</div>
-          <div class="row"><span class="dot" style="background:#34d399"></span> พื้นที่ที่ <b>มาตรการกันน้ำได้</b></div>
-          <div class="row"><span class="dot" style="background:#9ca3af"></span> กำแพงคันกั้น 3D (ตามแนวจริง)</div>
-          <div class="row"><span class="dot" style="background:#dc2626"></span> จุดเสี่ยง · <span class="dot" style="background:#ea580c"></span> คอขวด · <span class="dot" style="background:#0d9488"></span> แก้มลิง · <span class="dot" style="background:#7c3aed"></span> ประตูระบาย/สูบ · <span class="dot" style="background:#0891b2"></span> คลองระบายน้ำใหม่</div>
-          <div class="row" style="font-size:10px;color:#64748b;">สถิติ/ผลมาตรการนับน้ำท่วมทั้งพื้นที่บนแผนที่ — น้ำจริงไม่เลือกเขต</div>
+        <div class="legend-box" aria-label="Map legend">
+          <div class="row"><span class="grad"></span> Water depth 0 → 3 m</div>
+          <div class="row"><span class="dot" style="background:#34d399"></span> Kept dry by the defences</div>
+          <div class="row"><span class="grad" style="background:linear-gradient(90deg,#cfe8ff,#9ec9f0,#f6c66b,#ef8e4d,#d6452e);"></span> Building height (3D)</div>
+          <div class="row"><span class="dot" style="background:#9ca3af"></span> Levee wall</div>
+          <div class="row lg-kinds">
+            <span><span class="dot" style="background:#dc2626"></span> Hotspot</span>
+            <span><span class="dot" style="background:#ea580c"></span> Bottleneck</span>
+            <span><span class="dot" style="background:#0d9488"></span> Pond</span>
+            <span><span class="dot" style="background:#7c3aed"></span> Gate/pump</span>
+            <span><span class="dot" style="background:#0891b2"></span> New canal</span>
+          </div>
         </div>
       </div>
     </div>
 
     <aside class="sidebar">
+      <!-- Step 1: which flood to test against -->
       <section class="card">
-        <div class="card-head"><i class="ti ti-list-check"></i><h2>วิธีวิเคราะห์</h2><span class="sub">4 ขั้น</span></div>
+        <div class="card-head"><span class="step-num">1</span><h2>Choose a flood</h2><span class="sub">river + rain</span></div>
         <div class="card-body">
-          <ol class="steps">
-            <li>หา <b>จุดเสี่ยง</b> — ที่ท่วมบ่อย + อาคารหนาแน่น + ตรงกับน้ำท่วมจริง GISTDA</li>
-            <li>หา <b>คอขวด</b> — จุดที่น้ำไหลมารวมมาก แต่ความจุระบายต่ำ</li>
-            <li>จับคู่ <b>มาตรการโครงสร้าง</b> (คันกั้น / สูบ / ท่อระบาย / แก้มลิง / คลองระบายน้ำเส้นใหม่)</li>
-            <li><b>จำลองก่อน-หลัง</b> — รันโมเดลซ้ำ วัดอาคารที่ป้องกันได้</li>
-          </ol>
+          <div class="lvl-readout">Water level <b id="lvlStage">–</b> m above sea level <span id="lvlTag" class="lvl-tag"></span></div>
+          <div id="simNote" style="display:none;align-items:center;gap:6px;margin:0 0 9px;padding:6px 9px;border-radius:8px;
+            background:#eff6ff;border:1px solid #bfdbfe;font-size:11px;color:#1d4ed8;line-height:1.4;">
+            <i class="ti ti-arrow-back-up"></i> Using the levels from <b>Flood simulation</b> — move the sliders to change them</div>
+          <div class="lvl-row"><span class="lvl-lab"><i class="ti ti-cloud-rain"></i> Rain</span>
+            <input type="range" id="sRain" min="0" max="500" value="40" aria-label="Rainfall, mm per hour"><span class="lvl-val"><span id="vRain">40</span><small> mm/hr</small></span></div>
+          <div class="lvl-row"><span class="lvl-lab"><i class="ti ti-ripple"></i> River</span>
+            <input type="range" id="sRiver" min="15" max="19" value="18.6" step="0.05" aria-label="Pattani River level, metres above sea level"><span class="lvl-val"><span id="vRiver">18.60</span><small> m</small></span></div>
+          <div style="font-size:10.5px;color:var(--ink-500);margin:-3px 0 5px 2px;line-height:1.45;">Flow <b id="vRiverFlow">≈ 1010</b> m³/s · the bank overflows at 16.50 m (gauge X.40A, includes Bang Lang Dam releases)</div>
+          <div style="display:flex;gap:7px;align-items:center;margin-top:9px;flex-wrap:wrap;">
+            <button id="btnDesignEvent" class="lvl-preset" title="Sets the river to 18.6 m (≈ 1,000 m³/s) — about the size of the January 2021 flood"><i class="ti ti-target"></i> Design flood</button>
+            <label class="lvl-flow"><input type="checkbox" id="togFlow" checked> <i class="ti ti-wind"></i> Flow streaks (3D)</label>
+          </div>
+          <button id="btnPlayFlood" class="lvl-play"><i class="ti ti-droplet-filled-2"></i> Simulate flood</button>
+          <details class="sim-more">
+            <summary><i class="ti ti-rss"></i> Live data <i class="ti ti-chevron-down"></i></summary>
+            <div class="sim-more-body">
+              <button id="btnLive" class="lvl-live"><i class="ti ti-rss"></i> Use today's live rainfall</button>
+              <div class="lvl-livestatus" id="liveStatus">Bang Lang Dam + Yala rainfall (ThaiWater · Open-Meteo)</div>
+            </div>
+          </details>
         </div>
       </section>
 
-      <!-- หลอดผลรวม: ติ๊กมาตรการแล้วเห็นทันทีว่ารวมกันลดน้ำท่วมไปกี่ % -->
-      <section class="card" style="margin-top:14px;">
-        <div class="card-head"><i class="ti ti-chart-bar"></i><h2>ผลรวมมาตรการที่เปิด</h2><span class="sub" id="totCount">0 มาตรการ</span></div>
+      <!-- Step 2: combined effect — stays in view while ticking measures -->
+      <section class="card tot-card">
+        <div class="card-head"><span class="step-num">2</span><h2>Combined effect</h2><span class="sub" id="totCount">0 measures</span></div>
         <div class="card-body">
           <div class="tot-labs">
-            <span class="tl-red"><i class="ti ti-droplet-filled"></i> ยังท่วม <b id="totLeft">100%</b></span>
-            <span class="tl-green">ลดได้ <b id="totRight">0%</b> <i class="ti ti-droplet-down"></i></span>
+            <span class="tl-red"><i class="ti ti-droplet-filled"></i> Still flooded <b id="totLeft">100%</b></span>
+            <span class="tl-green">Removed <b id="totRight">0%</b> <i class="ti ti-droplet-down"></i></span>
           </div>
           <div class="tot-bar"><div class="tot-red" id="totRed"></div><div class="tot-green" id="totGreen"></div></div>
-          <div class="tot-detail" id="totDetail">ยังไม่เปิดมาตรการ — ติ๊กมาตรการด้านล่างเพื่อดูผลรวม</div>
+          <div class="tot-detail" id="totDetail">No measures selected — tick measures below to see the combined effect</div>
         </div>
       </section>
 
-      <section class="card" style="margin-top:14px;">
-        <div class="card-head"><i class="ti ti-shield-half"></i><h2>มาตรการป้องกัน</h2><span class="sub">เปิด/ปิด</span></div>
+      <!-- Step 3: pick defences -->
+      <section class="card">
+        <div class="card-head"><span class="step-num">3</span><h2>Pick defences</h2><span class="sub">tick to build</span></div>
         <div class="card-body">
           <p style="margin:0 0 9px;font-size:11.5px;color:var(--ink-600);line-height:1.5;">
-            เลือกเปิดมาตรการที่จะสร้าง แล้วกด <b>จำลองการท่วม</b> ด้านล่าง — น้ำจะท่วมโดยมีสิ่งก่อสร้างอยู่</p>
+            Tick the defences to build — the map floods with them in place and <b style="color:#059669">green</b> shows the land they keep dry. Tick a group name to select the whole group.</p>
           <div style="display:flex;justify-content:flex-end;margin:0 0 9px;">
-            <button id="btnSelectAll" class="sel-all"><i class="ti ti-checks"></i> เลือกทั้งหมด</button>
+            <button id="btnSelectAll" class="sel-all"><i class="ti ti-checks"></i> Select all</button>
           </div>
-          <div id="structToggles"><div style="font-size:12px;color:var(--ink-400);">กำลังโหลดเครื่องจำลอง…</div></div>
+          <div id="structToggles"><div style="font-size:12px;color:var(--ink-400);">Loading the simulator…</div></div>
           <div class="prot-result none" id="protResult" style="display:none;"></div>
           <p id="cmpPump" style="margin:8px 0 0;font-size:11px;color:#b45309;line-height:1.5;display:none;"></p>
         </div>
       </section>
 
-      <section class="card" style="margin-top:14px;">
-        <div class="card-head"><i class="ti ti-adjustments-bolt"></i><h2>จำลองระดับน้ำ</h2><span class="sub">ฝน/แม่น้ำ/เขื่อน</span></div>
-        <div class="card-body">
-          <div class="lvl-readout">ระดับน้ำ <b id="lvlStage">–</b> ม.รทก. <span id="lvlTag" class="lvl-tag"></span></div>
-          <div id="simNote" style="display:none;align-items:center;gap:6px;margin:0 0 9px;padding:6px 9px;border-radius:8px;
-            background:#eff6ff;border:1px solid #bfdbfe;font-size:11px;color:#1d4ed8;line-height:1.4;">
-            <i class="ti ti-arrow-back-up"></i> ใช้ระดับน้ำที่จำลองไว้จากหน้า <b>จำลองน้ำท่วม</b> — ปรับสไลเดอร์เพื่อเปลี่ยนได้</div>
-          <button id="btnLive" class="lvl-live"><i class="ti ti-rss"></i> ดึงค่าปัจจุบันจริง</button>
-          <div class="lvl-livestatus" id="liveStatus">เขื่อนบางลาง + ฝนยะลา (ThaiWater · Open-Meteo)</div>
-          <div class="lvl-row"><span class="lvl-lab"><i class="ti ti-cloud-rain"></i> ฝน</span>
-            <input type="range" id="sRain" min="0" max="500" value="40"><span class="lvl-val" id="vRain">40</span></div>
-          <div class="lvl-row"><span class="lvl-lab"><i class="ti ti-ripple"></i> ระดับแม่น้ำ <small style="opacity:.6">ม.รทก.</small></span>
-            <input type="range" id="sRiver" min="15" max="19" value="18.6" step="0.05"><span class="lvl-val" id="vRiver">18.60</span></div>
-          <div style="font-size:10.5px;color:var(--ink-500);margin:-3px 0 5px 2px;">อัตราการไหล <b id="vRiverFlow">≈ 1010</b> m³/s · ล้นตลิ่ง +16.50 (สถานี X.40A · รวมน้ำเขื่อนบางลางแล้ว)</div>
-          <div style="display:flex;gap:7px;align-items:center;margin-top:9px;flex-wrap:wrap;">
-            <button id="btnDesignEvent" class="lvl-preset"><i class="ti ti-target"></i> เหตุการณ์ออกแบบ</button>
-            <label class="lvl-flow"><input type="checkbox" id="togFlow" checked> <i class="ti ti-wind"></i> ริ้วการไหล (3D)</label>
+      <section class="card">
+        <details class="card-fold" open>
+          <summary class="card-head"><i class="ti ti-clipboard-list"></i><h2>Recommended order</h2><span class="sub">ranked</span><i class="ti ti-chevron-down fold-ico"></i></summary>
+          <div class="card-body"><div id="recList">Loading…</div></div>
+        </details>
+      </section>
+
+      <section class="card">
+        <details class="card-fold">
+          <summary class="card-head"><i class="ti ti-list-check"></i><h2>How the options were found</h2><i class="ti ti-chevron-down fold-ico"></i></summary>
+          <div class="card-body">
+            <ol class="steps">
+              <li>Find <b>hotspots</b> — places that flood often, have many buildings and match real GISTDA flood maps</li>
+              <li>Find <b>bottlenecks</b> — where a lot of water collects but drains cannot carry it away</li>
+              <li>Match a <b>defence</b> to each (levee / pump / bigger drain / retention pond / new canal)</li>
+              <li><b>Simulate before and after</b> — rerun the model and count buildings kept dry</li>
+            </ol>
           </div>
-          <button id="btnPlayFlood" class="lvl-play"><i class="ti ti-droplet-filled-2"></i> จำลองน้ำท่วม</button>
-          <p style="margin:8px 0 0;font-size:10.5px;color:var(--ink-500);line-height:1.5;">
-            กด <b>จำลองน้ำท่วม</b> เพื่อดูน้ำท่วมสถานการณ์ออกแบบ (ไหลรวม ~1,000 m³/s = น้ำท่วมใหญ่ ม.ค.64) · <b>เปิดคันกั้นก่อนกด</b> เพื่อเปรียบเทียบพื้นที่ที่ป้องกันได้ (สีเขียว)</p>
-        </div>
+        </details>
       </section>
 
-      <section class="card" style="margin-top:14px;">
-        <div class="card-head"><i class="ti ti-clipboard-list"></i><h2>มาตรการที่ควรทำ (จัดลำดับ)</h2></div>
-        <div class="card-body"><div id="recList">กำลังโหลด…</div></div>
-      </section>
-
-      <div class="sim-disclaimer" style="margin:14px 0 4px;">
-        <i class="ti ti-alert-triangle"></i>
-        <span>ผลเป็นระดับ <b>screening</b> บน DEM FABDEM 30 ม. (±5 ม.) — ใช้ <b>เลือกจุด/เทียบมาตรการ</b> ได้
-          แต่การออกแบบขนาดจริง (ท่อ/บ่อ/return period) ต้องใช้ <b>HEC-RAS 2D + EPA SWMM + LiDAR</b></span>
+      <div class="reliability-line" style="margin-top:12px;">
+        <i class="ti ti-info-triangle"></i>
+        <span>Screening results on 30 m terrain data (±5 m) — good for <b>choosing sites and comparing options</b>. Sizing pipes, ponds and walls needs HEC-RAS 2D, EPA SWMM and LiDAR. <button class="link-btn" type="button" data-open-about>How reliable is this?</button></span>
       </div>
-      <div class="sim-disclaimer" style="margin:6px 0 4px;background:#faf5ff;border-color:#e9d5ff;">
+      <div class="reliability-line" style="background:#faf5ff;border-color:#e9d5ff;color:#5b21b6;">
         <i class="ti ti-scale" style="color:#7c3aed;"></i>
-        <span><b>หลัก No-Adverse-Impact / กฎหมาย:</b> โครงสร้างต้องไม่ยกระดับน้ำหรือผลักน้ำไปฝั่งตรงข้าม/ท้ายน้ำ/บ้านข้างเคียง
-          (no-rise · EIA) — โมเดล connectivity นี้<b>ประเมินผลกระทบท้ายน้ำไม่ได้</b> ต้องยืนยันด้วย <b>HEC-RAS 2D</b>
-          · แต่ละหมุดกดดู <b>องค์ประกอบที่ต้องมีตามมาตรฐาน</b> ได้</span>
+        <span><b>No adverse impact:</b> a defence must not raise water levels or push water onto the opposite bank, downstream or onto neighbours (no-rise rule · EIA). This model cannot check that — confirm with HEC-RAS 2D. Click any map pin to see the design elements it needs.</span>
       </div>
     </aside>
   </div>
 
-  <!-- แถบเวลาด้านล่าง (เหมือนหน้า 2D) -->
+  <!-- Timeline (same as the flood pages) -->
   <div class="timeline">
-    <button id="tlPlay" class="btn-play"><i class="ti ti-player-play" style="font-size:16px;"></i> <span id="tlPlayTxt">เล่นจำลองน้ำท่วม</span></button>
-    <button id="bReset2" class="btn-drain" title="น้ำลด"><i class="ti ti-trending-down" style="font-size:15px;"></i> น้ำลด</button>
+    <button id="tlPlay" class="btn-play"><i class="ti ti-player-play" style="font-size:16px;"></i> <span id="tlPlayTxt">Play flood</span></button>
+    <button id="bReset2" class="btn-drain" title="Let the water recede"><i class="ti ti-trending-down" style="font-size:15px;"></i> Recede</button>
     <div class="track">
-      <input type="range" id="tlSld" min="0" max="100" value="0" step="1" class="range-slider">
-      <div class="track-ticks"><span>0 ชม.</span><span>6</span><span>12</span><span>18</span><span>24 ชม.</span></div>
+      <input type="range" id="tlSld" min="0" max="100" value="0" step="1" class="range-slider" aria-label="Flood progress">
+      <div class="track-ticks"><span>0 h</span><span>6</span><span>12</span><span>18</span><span>24 h</span></div>
     </div>
-    <span id="tlPct" class="time-label">0%</span>
+    <span id="tlPct" class="time-label" title="Flood progress">0%</span>
   </div>
 </div>
 
@@ -338,24 +367,28 @@
 <script src="assets/live_status.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
-<!-- unpkg ล่ม/โหลดพลาด → สลับไป jsdelivr (ไฟล์ npm เดียวกัน SRI เดิม) — กันหน้าขาวทั้งจอ -->
+<!-- unpkg down → fall back to jsdelivr (same npm file, same SRI) so the page never goes blank -->
 <script>window.L||document.write('<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"><\/script>')</script>
 <script>window.maplibregl||document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"><\/script>')</script>
+<script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js" integrity="sha384-4CB9Vtol9LN6lGgBCvmPLbUEZwilrqIvPieSRurgAXAB7FVJaLS9n8WyAIA5wjQ+" crossorigin="anonymous"></script>
 <script src="assets/leaflet_smooth_zoom.js"></script>
+<script src="assets/basemap.js"></script>
+<script src="assets/about.js"></script>
 <script src="assets/intervention_compare.js"></script>
 <script src="assets/intervention_views.js"></script>
 <script src="assets/intervention_3d.js"></script>
 <script>
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
-  // checklist หลักการออกแบบ ในป็อปอัพ
+  function ha(rai){ return (rai * 0.16).toFixed(1); }   // data stores area in rai (1 rai = 0.16 ha)
+  // design checklist in popups
   function reqHtml(p){
     if(!p || !p.design_req || !p.design_req.length) return '';
     var items = p.design_req.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('');
     return '<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e5e7eb;">'
-      + '<div style="font-size:10.5px;font-weight:700;color:#7c3aed;">องค์ประกอบที่ต้องมี ('+esc(p.std||'')+')</div>'
+      + '<div style="font-size:10.5px;font-weight:700;color:#7c3aed;">Required design elements ('+esc(p.std||'')+')</div>'
       + '<ul style="margin:3px 0 0;padding-left:16px;font-size:10.5px;color:#475569;line-height:1.5;">'+items+'</ul></div>';
   }
-  // กฎหมาย/เงื่อนไขที่ผ่านก่อนเลือกจุดนี้ ในป็อปอัพ
+  // legal/site conditions checked before choosing this site, in popups
   function legalHtml(p){
     if(!p || !p.legal_check) return '';
     var items = Object.entries(p.legal_check).map(function(e){
@@ -363,19 +396,17 @@
       return '<li style="color:'+(pass?'#047857':'#b45309')+';">'+esc(e[0])+': '+esc(e[1])+'</li>';
     }).join('');
     return '<div style="margin-top:5px;padding-top:5px;border-top:1px dashed #e5e7eb;">'
-      + '<div style="font-size:10px;font-weight:700;color:#0c3b6e;">เงื่อนไขกฎหมายที่ตรวจแล้ว</div>'
+      + '<div style="font-size:10px;font-weight:700;color:#0c3b6e;">Legal and site checks</div>'
       + '<ul style="margin:2px 0 0;padding-left:14px;font-size:10px;line-height:1.5;">'+items+'</ul></div>';
   }
-  // clock
-  (function(){ var el=document.getElementById('clock'); function t(){ var d=new Date(),p=n=>String(n).padStart(2,'0'); el.textContent=p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()); } t(); setInterval(t,1000); })();
   if (window.YalaLive) YalaLive.fetchLive();
 
-  // zoomSnap:0 + smoothWheelZoom = ซูมต่อเนื่องไหลลื่นแบบ 3D (handler ใน leaflet_smooth_zoom.js)
+  // zoomSnap:0 + smoothWheelZoom = continuous, smooth zoom like the 3D view (handler in leaflet_smooth_zoom.js)
   var map = L.map('map', { zoomControl:true, zoomSnap:0, scrollWheelZoom:false, smoothWheelZoom:true })
     .setView([6.54, 101.28], 13);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'© OpenStreetMap' }).addTo(map);
+  YalaBasemap.leaflet(map);
 
-  // LayerGroup แยกตามประเภท — ซ่อนทุกอย่างโดยปริยาย
+  // one LayerGroup per kind — all hidden until a measure is ticked
   var layerLevee = L.layerGroup();
   var layerRetention = L.layerGroup();
   var layerBottleneck = L.layerGroup();
@@ -394,7 +425,7 @@
         var lat=g.coordinates[1], lon=g.coordinates[0];
         if(p.kind==='hotspot'){
           L.circle([lat,lon], { radius:Math.max(120,p.radius_m||150), color:'#dc2626', weight:2, fillColor:'#ef4444', fillOpacity:0.18 })
-            .bindPopup('<b>'+esc(p.label)+'</b><br>'+esc(p.rationale)+'<br>พื้นที่ ~'+esc(p.area_rai)+' ไร่').addTo(layerHotspot);
+            .bindPopup('<b>'+esc(p.label)+'</b><br>'+esc(p.rationale)+(p.area_rai!=null?'<br>Area ~'+esc(ha(p.area_rai))+' ha':'')).addTo(layerHotspot);
           L.marker([lat,lon]).addTo(layerHotspot).bindPopup('<b>'+esc(p.label)+'</b><br>'+esc(p.rationale));
         } else if(p.kind==='bottleneck'){
           L.circleMarker([lat,lon], { radius:8, color:'#fff', weight:2, fillColor:'#ea580c', fillOpacity:0.95 })
@@ -410,8 +441,8 @@
         bounds.push([lat,lon]);
       }
     });
-    // ไม่ fitBounds เพื่อกันแผนที่เลื่อนเองเมื่อโหลด candidates
-  }).catch(e=>console.warn('โหลด candidates ไม่ได้',e));
+    // no fitBounds — keep the map from jumping when candidates load
+  }).catch(e=>console.warn('Could not load intervention candidates',e));
 
   function _togLayer(layer, on){ if(on) layer.addTo(map); else layer.removeFrom(map); }
 
@@ -432,50 +463,50 @@
   }
   window.toggleLayerVisibility = toggleLayerVisibility;
 
-  // summary panel
+  // ranked recommendations
   fetch('data/intervention_summary.json?t=' + Date.now()).then(r=>r.json()).then(s=>{
     var dividerShown = false;
     var html = (s.recommendations||[]).map(function(r){
       var cls = r.kind==='hotspot'?'hot':(r.kind==='bottleneck'?'bot':(r.kind==='retention'?'ret':''));
-      var detail = r.buildings!=null ? ('อาคารโดน '+r.buildings+' หลัง · ลึก ~'+r.depth_mean_m+' ม.')
-                 : (r.storage_m3!=null ? ('ความจุเก็บกัก ~'+r.storage_m3.toLocaleString()+' ลบ.ม. ('+r.area_rai+' ไร่)')
-                 : (r.drain_cm!=null ? ('ความจุระบายปัจจุบัน '+r.drain_cm+' ซม.') : ''));
-      var cost = r.cost_thb ? '<span class="cost">💰 ~'+(r.cost_thb/1e6).toFixed(1)+' ล้าน฿</span>' : '';
-      // เฉพาะมาตรการที่ "จำลองผลได้" เท่านั้นที่มี benefit/cost (อาคารป้องกันได้ต่อล้านบาท)
-      var bc = (r.benefit_per_million!=null) ? '<span class="bc">'+r.benefit_per_million+' อาคาร/ล้าน฿</span>' : '';
-      // อาคารใกล้จุด = บริบท (รัศมีรับประโยชน์ ~630 ม.) ไม่ใช่ผลจำลอง — ใช้สไตล์กลาง ๆ ไม่ใช่ badge benefit
-      var near = (r.nearby_buildings!=null) ? '<span class="cost" title="อาคารในรัศมีรับประโยชน์ ~630 ม. — เป็นบริบท ไม่ใช่จำนวนอาคารที่ป้องกันได้จากแบบจำลอง"><i class="ti ti-info-circle"></i> ~'+r.nearby_buildings.toLocaleString()+' อาคารใกล้จุด</span>' : '';
-      // feasibility ของแก้มลิง: สร้างบนที่ดินที่มีอาคารไม่ได้ถ้าไม่เวนคืน
+      var detail = r.buildings!=null ? (r.buildings+' buildings flooded · ~'+r.depth_mean_m+' m deep')
+                 : (r.storage_m3!=null ? ('Holds ~'+r.storage_m3.toLocaleString('en-US')+' m³ ('+ha(r.area_rai)+' ha)')
+                 : (r.drain_cm!=null ? ('Current drain capacity '+r.drain_cm+' cm') : ''));
+      var cost = r.cost_thb ? '<span class="cost">~THB '+(r.cost_thb/1e6).toFixed(1)+' million</span>' : '';
+      // only measures the model can simulate get a benefit/cost figure (buildings protected per THB million)
+      var bc = (r.benefit_per_million!=null) ? '<span class="bc">'+r.benefit_per_million+' buildings per THB million</span>' : '';
+      // buildings near the site = context (~630 m benefit radius), not a simulated result — neutral style
+      var near = (r.nearby_buildings!=null) ? '<span class="cost" title="Buildings within ~630 m — context only, not the number the model shows as protected"><i class="ti ti-info-circle"></i> ~'+r.nearby_buildings.toLocaleString('en-US')+' buildings nearby</span>' : '';
+      // retention-pond feasibility: cannot be built on land with buildings unless the land is acquired
       var feas = '';
       if (r.buildings_on_site!=null) {
         feas = (r.buildings_on_site===0)
-          ? '<span style="font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:6px;background:#ecfdf5;color:#047857;" title="ไม่พบอาคารบนพื้นที่บ่อ (จากชั้นข้อมูลอาคาร 30 ม.) — มีโอกาสสร้างได้ ควรยืนยันด้วยแผนที่แปลงที่ดิน"><i class="ti ti-circle-check"></i> ที่ว่างพอ</span>'
-          : '<span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:#fef2f2;color:#b91c1c;" title="มีอาคารตั้งอยู่บนพื้นที่บ่อ — สร้างไม่ได้ถ้าไม่จัดหาที่ดิน/เวนคืน หรือใช้บ่อใต้ดิน/พื้นที่เปิดที่มีอยู่"><i class="ti ti-alert-triangle"></i> มีอาคาร ~'+r.buildings_on_site+' หลังบนพื้นที่ · ต้องจัดหาที่ดิน</span>';
+          ? '<span style="font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:6px;background:#ecfdf5;color:#047857;" title="No buildings found on the pond site (30 m building layer) — likely buildable; confirm with the land-parcel map"><i class="ti ti-circle-check"></i> Open land</span>'
+          : '<span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:#fef2f2;color:#b91c1c;" title="Buildings stand on the pond site — needs land purchase, an underground tank or existing open space"><i class="ti ti-alert-triangle"></i> ~'+r.buildings_on_site+' buildings on site · land needed</span>';
       }
-      // เส้นแบ่งชั้น: มาตรการที่จำลองผลได้ (จัดอันดับด้วย benefit/cost) → มาตรการที่รอประเมินด้วย SWMM
+      // divider: simulated measures (ranked by benefit/cost) → measures awaiting a detailed SWMM check
       var div = '';
       if (!dividerShown && r.benefit_per_million==null) {
         dividerShown = true;
         div = '<div style="margin:4px 0 10px;padding-top:9px;border-top:1px dashed var(--line);'
             + 'font-size:10.5px;font-weight:600;color:var(--ink-500);display:flex;align-items:center;gap:6px;">'
-            + '<i class="ti ti-flask"></i> มาตรการเสริม · รอประเมินปริมาตร/ผลลดน้ำท่วมด้วยแบบจำลองรายละเอียด (SWMM) — ยังไม่จัดอันดับเทียบคันกั้น</div>';
+            + '<i class="ti ti-flask"></i> Supporting measures · their volume and flood reduction still need a detailed model (SWMM), so they are not ranked against the levees</div>';
       }
       return div + '<div class="rec"><div class="rec-head"><span class="rec-pri">'+esc(r.priority)+'</span>'
         + '<span class="rec-type '+cls+'">'+esc(r.type)+'</span></div>'
         + '<p>'+esc(detail)+'</p>'
         + '<p class="measure"><i class="ti ti-arrow-badge-right"></i> '+esc(r.measure)+'</p>'
-        + '<p>คาดผล: '+esc(r.expected)+'</p>'
+        + '<p>Expected: '+esc(r.expected)+'</p>'
         + '<div class="rec-foot">'+cost+bc+near+feas+'</div></div>';
     }).join('');
-    document.getElementById('recList').innerHTML = html || 'ไม่มีข้อมูล';
-  }).catch(e=>{ document.getElementById('recList').textContent='โหลดสรุปไม่ได้'; });
+    document.getElementById('recList').innerHTML = html || 'No data';
+  }).catch(e=>{ document.getElementById('recList').textContent='Could not load the recommendations'; });
 
-  // ===== เครื่องเปรียบเทียบ ก่อน–หลัง (2D/3D) =====
+  // ===== before/after comparison engine (2D/3D) =====
   IVCompare.init().then(function(){ IVViews.mount(map, L); })
     .catch(function(e){
-      console.warn('IVCompare init ไม่ได้', e);
+      console.warn('IVCompare init failed', e);
       var st=document.getElementById('structToggles');
-      if(st) st.innerHTML='<div style="font-size:12px;color:#b91c1c;">โหลดเครื่องจำลองไม่ได้ (ตรวจ dem_grid/intervention_sim)</div>';
+      if(st) st.innerHTML='<div style="font-size:12px;color:#b91c1c;">The simulator could not load (check dem_grid / intervention_sim)</div>';
     });
 </script>
 </body>

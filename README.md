@@ -57,7 +57,7 @@ To fix the cause, the city has to decide **what to build and where**, but a site
 The web app has two main windows. Both have a 2D view (Leaflet) and a 3D view (MapLibre).
 
 ### 🌊 Flood simulation
-- Move sliders for **rainfall**, the **Pattani River level** and the **Bang Lang Dam level**, and see which areas flood first, where the water comes from, and how deep it gets.
+- Move sliders for **rainfall** and the **Pattani River level** (gauge X.40A, which already includes Bang Lang Dam releases), and see which areas flood first, where the water comes from, and how deep it gets.
 - Draw an area of heavy rain on the map and run the simulation again.
 - **Live data** for the dam and rainfall comes from the ThaiWater API. If the API cannot be reached, the app uses the last good values it saved.
 - The water level you set carries over to the other window, so you can compare fixes at the same flood level.
@@ -97,7 +97,7 @@ It is solved with a priority queue (like Dijkstra's algorithm, but taking the ma
 - **Flow direction:** D8 directions from the arrival surface.
 - **Depth at water level S:** `depth = S − elevation` for every cell where `arrival ≤ S`.
 
-The sliders turn rainfall, river level and dam level into a water level (in metres above mean sea level) using values **calibrated to the real flood of November 2025** (design event: 18.25 m).
+The sliders turn rainfall and river level (converted to a flow rate with the X.40A rating curve) into a city water level (in metres above mean sea level) using values **calibrated to the real flood of November 2025** (design event: 18.25 m).
 
 To compare fixes, the **same model runs again** with the fix in place (before vs. after). Python scripts prepare the candidate locations, and the browser reruns the model so levees can be switched on and off live.
 

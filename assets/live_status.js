@@ -30,7 +30,7 @@
 
   function fmtTime(ts) {
     try {
-      return new Date(ts).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+      return new Date(ts).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     } catch (e) { return ""; }
   }
 
@@ -58,15 +58,15 @@
   function report(ok, liveData) {
     if (ok && liveData) {
       cacheSave(liveData);
-      setStatus("online", "ข้อมูลสด · " + fmtTime(Date.now()));
+      setStatus("online", "Live data · " + fmtTime(Date.now()));
       return { source: "live", data: liveData, ts: Date.now() };
     }
     var c = cacheLoad();
     if (c) {
-      setStatus("cached", "ข้อมูลล่าสุด " + fmtTime(c.ts));
+      setStatus("cached", "Last data " + fmtTime(c.ts));
       return { source: "cache", data: c.data, ts: c.ts };
     }
-    setStatus("offline", "ออฟไลน์");
+    setStatus("offline", "Offline");
     return { source: "none", data: null };
   }
 
@@ -147,8 +147,8 @@
 
   // สถานะเริ่มต้น: ถ้ามีแคชเดิมอยู่ โชว์เป็น cached ไปก่อน ระหว่างรอ fetch รอบใหม่
   var init = cacheLoad();
-  if (init) setStatus("cached", "ข้อมูลล่าสุด " + fmtTime(init.ts));
-  else setStatus("connecting", "กำลังเชื่อมต่อ…");
+  if (init) setStatus("cached", "Last data " + fmtTime(init.ts));
+  else setStatus("connecting", "Connecting…");
 
   // worker poll รอบใหม่สำเร็จ (หรือเพิ่งเชื่อมต่อแล้ว worker มีข้อมูลอยู่แล้ว) → อัปเดตป้าย+แคชทันที
   if (window.YalaShared) YalaShared.onLive(function (m) {

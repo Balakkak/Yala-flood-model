@@ -1,10 +1,24 @@
 {
   "ground_truth": "GISTDA flood layers (satellite polygons + riverbank points + official overflow lines), 0–3 agreement",
-  "method": "Priority-Flood (minimax connectivity) on dem_grid.json (FABDEM 30m), seeded from real channel cells",
+  "method": "Priority-Flood (minimax connectivity) on dem_grid.json (FABDEM 30m), seeded from real waterway cells (flood_response.json → engine)",
   "city_cells": 26195,
   "gistda_coverage_pct": 14.6,
   "auc_any": 0.742,
   "auc_agree2": 0.813,
+  "auc_elevation_only": 0.76,
   "spearman": -0.301,
-  "generated": "2026-07-03"
+  "heldout_extent": {
+    "csi": 0.195,
+    "pod": 0.692,
+    "far": 0.786,
+    "area_ratio": 3.19,
+    "folds": "1 km checkerboard, 2-fold"
+  },
+  "design_stage_extent": {
+    "stage_m": 18.25,
+    "csi": 0.201,
+    "pod": 0.882,
+    "far": 0.793,
+    "area_ratio": 4.27
+  }
 }
