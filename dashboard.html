@@ -33,8 +33,8 @@
       <p>Yala City Municipality · flood simulation &amp; planning</p>
     </div>
     <nav class="nav-windows" aria-label="Main sections">
-      <a id="navFlood" class="nav-win" href="index.html"><i class="ti ti-ripple"></i><span>Flood simulation</span></a>
-      <a id="navIv" class="nav-win" href="interventions.html"><i class="ti ti-shield-half"></i><span>Plan defences</span></a>
+      <a id="navFlood" class="nav-win" href="index.html" aria-label="Flood simulation" title="Flood simulation"><i class="ti ti-ripple" aria-hidden="true"></i><span>Flood simulation</span></a>
+      <a id="navIv" class="nav-win" href="interventions.html" aria-label="Plan defences" title="Plan defences"><i class="ti ti-shield-half" aria-hidden="true"></i><span>Plan defences</span></a>
     </nav>
     <div class="header-spacer"></div>
     <div class="header-meta">
@@ -98,7 +98,7 @@
             <button class="preset-chip" type="button" data-rain="0" data-river="15.2"><b><i class="ti ti-sun"></i> Normal day</b><span>No rain · river low</span></button>
             <button class="preset-chip" type="button" data-rain="80" data-river="15.6"><b><i class="ti ti-cloud-storm"></i> Heavy rain</b><span>80 mm/hr · river normal</span></button>
             <button class="preset-chip" type="button" data-rain="10" data-river="16.5"><b><i class="ti ti-wave-sine"></i> River at bank</b><span>16.5 m · 500 m³/s</span></button>
-            <button class="preset-chip" type="button" data-rain="30" data-river="18.63"><b><i class="ti ti-alert-triangle"></i> Major flood</b><span>18.63 m · ≈ Jan 2021 flood</span></button>
+            <button class="preset-chip" type="button" data-rain="30" data-river="18.65"><b><i class="ti ti-alert-triangle"></i> Major flood</b><span>18.65 m · ≈ Jan 2021</span></button>
           </div>
 
           <!-- Rainfall slider -->
@@ -126,7 +126,7 @@
               <span class="sim-warn-mark" style="left:calc(9px + (100% - 18px) * .375)" data-warn="⚠ bank 16.5"></span>
             </div>
             <div class="sim-scale"><span style="left:9px">15</span><span style="left:calc(9px + (100% - 18px) * .25)">16</span><span style="left:calc(9px + (100% - 18px) * .5)">17</span><span style="left:calc(9px + (100% - 18px) * .75)">18</span><span style="left:calc(100% - 9px)">19</span></div>
-            <p class="sim-hint"><span id="simRiverLevel">Low — safe</span> · gauge X.40A, Yala (metres above sea level; includes Bang Lang Dam releases)</p>
+            <p class="sim-hint"><span id="simRiverLevel">River low</span> · gauge X.40A, Yala (metres above sea level; includes Bang Lang Dam releases)</p>
           </div>
 
           <button id="simApplyBtn" class="btn-sim-apply">
@@ -149,7 +149,7 @@
               <div class="sim-row" style="margin-bottom:12px;">
                 <div class="sim-label-row" style="margin-bottom:7px;">
                   <span class="sim-label-text"><i class="ti ti-clock" style="font-size:13px;color:#0284c7;"></i> Duration</span>
-                  <span style="font-size:11px;color:var(--ink-400);">longer = water spreads further</span>
+                  <span style="font-size:12px;color:var(--ink-500, #64748b);">longer = water spreads further</span>
                 </div>
                 <div class="sim-duration-group" id="simDurationGroup">
                   <button class="btn-sim-duration active" data-hours="24">24 h</button>
@@ -214,6 +214,7 @@
 <script src="assets/leaflet_smooth_zoom.js"></script>
 <script src="assets/basemap.js"></script>
 <script src="assets/about.js"></script>
+<script src="assets/sim_panel.js"></script>
 <!-- GeoTIFF reader (vendored locally) -->
 <script src="assets/geotiff.min.js"></script>
 <script>
@@ -228,6 +229,29 @@
     'แนวระบายน้ำ (จาก DEM)': 'Drainage line (from terrain)', 'แม่น้ำปัตตานี': 'Pattani River'
   };
   function en(s) { return TH_EN[s] || s; }
+  // popup heading for a named feature: English name if known, else the generic title + 'Local name: …'
+  function titled(generic, local) {
+    if (local && TH_EN[local]) return '<b>' + esc(TH_EN[local]) + '</b>';
+    return '<b>' + esc(generic) + '</b>' + (local ? '<br><span class="pop-local">Local name: ' + esc(local) + '</span>' : '');
+  }
+  // 'P4/2 แยกทนายพงษ์' → { code: 'P4/2', local: 'แยกทนายพงษ์' }
+  function pumpName(n) { n = String(n || '').trim(); var i = n.indexOf(' '); return i < 0 ? { code: n, local: '' } : { code: n.slice(0, i), local: n.slice(i + 1) }; }
+
+  // Layers menu, grouped. Overlays arrive from three scripts in any order, so sort by group and re-draw headings after every update.
+  var LAYER_GROUPS = [
+    ['Flood model', ['Flood water (animated)', 'Flow direction arrows', 'Which areas flood first', 'Detailed 2D model run (LISFLOOD-FP)']],
+    ['City infrastructure', ['Pump stations', 'Manholes & grates', 'Municipal waterways', 'Rivers & canals', 'Main river', 'Natural drainage paths']],
+    ['Reference data', ['Past flooding by subdistrict', 'Satellite flood extent', 'Flood-prone villages', 'Subdistrict boundaries', 'Terrain height']]
+  ];
+  function plain(html) { var d = document.createElement('div'); d.innerHTML = html; return d.textContent.trim(); }
+  function layerRank(name) {
+    var t = plain(name);
+    for (var g = 0; g < LAYER_GROUPS.length; g++) {
+      var list = LAYER_GROUPS[g][1];
+      for (var k = 0; k < list.length; k++) if (t.indexOf(list[k]) === 0) return { group: g, order: g * 100 + k };
+    }
+    return { group: LAYER_GROUPS.length - 1, order: 299 };   // unknown → end of the last group, never hidden
+  }
 
   // 1. Map
   // zoomSnap:0 + smoothWheelZoom = continuous, smooth zoom like the 3D view (handler in leaflet_smooth_zoom.js)
@@ -236,7 +260,23 @@
 
   var baseMap = YalaBasemap.leaflet(map);
   // top-left, under the zoom buttons — the bottom-right corner belongs to the scenario panel
-  var layerControl = L.control.layers({ "Basemap (English labels)": baseMap }, {}, { position: 'topleft' }).addTo(map);
+  var layerControl = L.control.layers({ "Basemap (English labels)": baseMap }, {}, {
+    position: 'topleft', sortLayers: true,
+    sortFunction: function (a, b, nameA, nameB) { return layerRank(nameA).order - layerRank(nameB).order; }
+  }).addTo(map);
+  (function () {
+    var update = layerControl._update;   // Leaflet 1.9.4 (pinned) rebuilds the list here
+    layerControl._update = function () {
+      var r = update.apply(this, arguments), box = this._overlaysList, last = -1;
+      if (box) [].slice.call(box.children).forEach(function (el) {
+        if (el.tagName !== 'LABEL') return;
+        var g = layerRank(el.textContent).group;
+        if (g !== last) { var h = document.createElement('div'); h.className = 'lc-group'; h.textContent = LAYER_GROUPS[g][0]; box.insertBefore(h, el); last = g; }
+      });
+      return r;
+    };
+    layerControl._update();
+  })();
 
   window.addEventListener('resize', () => map.invalidateSize());
 
@@ -270,11 +310,10 @@
           return styleByKind(f.properties.kind);
         },
         onEachFeature: function(f, l) {
-          var n = en(f.properties.name) || f.properties.kind || 'Waterway';
-          l.bindPopup('<b>' + esc(n) + '</b><br>Type: ' + esc(f.properties.kind || '-') + '<br>Source: OpenStreetMap');
+          l.bindPopup(titled('Waterway', f.properties.name) + '<br>Type: ' + esc(f.properties.kind || '-') + '<br>Source: OpenStreetMap');
         }
       }).addTo(map);
-      layerControl.addOverlay(layer, "Rivers &amp; canals (OSM)");
+      layerControl.addOverlay(layer, "Rivers &amp; canals (OpenStreetMap)");
     })
     .catch(function() {});
 
@@ -294,7 +333,7 @@
           l.bindTooltip(esc(en(f.properties.label)), { sticky: true, offset: [6, 0] });
         }
       });
-      layerControl.addOverlay(layer, "Drain lines (from terrain)");
+      layerControl.addOverlay(layer, "Natural drainage paths (from terrain)");
     })
     .catch(function() {});
 
@@ -329,13 +368,14 @@
         },
         onEachFeature: function(f, l) {
           var p = f.properties;
-          l.bindPopup('<b>Pump station ' + esc(p.name || '') + '</b>' +
+          var pn = pumpName(p.name);
+          l.bindPopup('<b>Pump station ' + esc(pn.code) + '</b>' + (pn.local ? '<br><span class="pop-local">Local name: ' + esc(pn.local) + '</span>' : '') +
             '<br>Pumps: <b>' + esc(p.pump_count || '-') + '</b>' + (p.pump_on != null ? ' (' + esc(p.pump_on) + ' running)' : '') +
             '<br>Total capacity: <b>' + (p.flow_total != null ? esc(p.flow_total) : '-') + '</b> m³/s' +
             '<br>Floodgates: ' + esc(p.gate_count || '-') +
             '<br>Operator: ' + esc(p.contact || '-') +
             '<br>Last maintained: ' + esc(p.maintained || '-'));
-          l.bindTooltip('Pump station ' + esc(p.name || ''), { sticky: true, direction: 'top', offset: [0, -10] });
+          l.bindTooltip('Pump station ' + esc(pn.code), { sticky: true, direction: 'top', offset: [0, -10] });
         }
       }).addTo(map);
       layerControl.addOverlay(layer, "Pump stations (" + data.features.length + ")");
@@ -350,7 +390,7 @@
         style: { color: '#0369a1', weight: 1, fillColor: '#38bdf8', fillOpacity: 0.35 },
         onEachFeature: function(f, l) {
           var p = f.properties;
-          l.bindPopup('<b>' + esc(en(p.name) || 'Waterway') + '</b><br>Type: ' + esc(en(p.wtype) || '-') +
+          l.bindPopup(titled('Municipal waterway', p.name) + '<br>Type: ' + esc(en(p.wtype) || '-') +
             '<br>Width: ' + esc(p.width_m || '-') + ' m · length: ' + esc(p.length_m || '-') + ' m<br>Source: Yala City Municipality');
         }
       });
@@ -371,7 +411,7 @@
           l.bindPopup('<b>' + esc(p.subdistrict_en || p.subdistrict || '') + ' subdistrict</b><br>'
             + 'Flood-prone area (GISTDA): <b>' + (p.flood_area_pct || 0) + '%</b><br>'
             + 'Villages flooded before: ' + (p.flood_villages || 0) + '<br>'
-            + '<span style="font-size:11px;color:#64748b">Subdistrict area ' + (p.area_sqkm || 0) + ' km²</span>');
+            + '<span style="font-size:12px;color:#64748b">Subdistrict area ' + (p.area_sqkm || 0) + ' km²</span>');
         }
       });
       layerControl.addOverlay(layer, "Past flooding by subdistrict (GISTDA)");
@@ -382,10 +422,10 @@
   var gistdaEventLayer = L.geoJSON(null, {
     style: function() { return { color: '#7c3aed', weight: 1.5, fillColor: '#a78bfa', fillOpacity: 0.35 }; },
     onEachFeature: function(f, l) {
-      l.bindPopup('<b>Observed flood (GISTDA)</b><br><span style="color:#7c3aed;font-size:11px;">Source: GISTDA satellite imagery</span>');
+      l.bindPopup('<b>Observed flood (GISTDA)</b><br><span style="color:#7c3aed;font-size:12px;">Source: GISTDA satellite imagery</span>');
     }
   });
-  layerControl.addOverlay(gistdaEventLayer, "Satellite flood extent, GISTDA (slow first load)");
+  layerControl.addOverlay(gistdaEventLayer, "Satellite flood extent (GISTDA, slow to load)");
   var _gistdaEvtLoaded = false;
   map.on('overlayadd', function(e) {
     if (e.layer === gistdaEventLayer && !_gistdaEvtLoaded) {
@@ -442,7 +482,7 @@
       var riverBase = L.geoJSON(fc, {
         style: { color: '#0369a1', weight: 5, opacity: 0.85 },
         onEachFeature: function(f, l) {
-          l.bindPopup('<b>' + esc(en(f.properties.name) || 'Main river') + '</b><br>Main river — Department of Water Resources data');
+          l.bindPopup(titled('Main river', f.properties.name) + '<br>Department of Water Resources data');
         }
       });
       var riverAnim = L.geoJSON(fc, {
@@ -462,9 +502,9 @@
       var layer = L.geoJSON(data, {
         pointToLayer: function(f, ll) { return L.marker(ll, { icon: icon }); },
         onEachFeature: function(f, l) {
-          var name = f.properties.name || 'Village';
-          l.bindPopup('<b>' + esc(name) + '</b><br><span style="color:#dc2626;font-weight:600">Flood-prone village</span>');
-          l.bindTooltip(esc(name), { sticky: true, offset: [8, 0] });
+          var name = f.properties.name || '';
+          l.bindPopup(titled('Flood-prone village', name));
+          l.bindTooltip('Flood-prone village' + (name ? ': ' + esc(name) : ''), { sticky: true, offset: [8, 0] });
         }
       });
       layerControl.addOverlay(layer, "Flood-prone villages");
@@ -536,37 +576,20 @@
     var aside = document.querySelector('.sidebar');
     if (aside) aside.style.display = 'none';
     try { if (typeof map !== 'undefined') setTimeout(function () { map.invalidateSize(); }, 60); } catch (e) {}
-    var head = card.querySelector('.card-head');
+    var head = card.querySelector('.card-head'), x = null;
     if (head && !head.querySelector('.panel-close')) {
       head.style.position = 'relative'; head.style.paddingRight = '40px';
-      var x = document.createElement('button');
+      x = document.createElement('button');
       x.className = 'panel-close'; x.type = 'button'; x.title = 'Close'; x.setAttribute('aria-label', 'Close the scenario panel');
       x.textContent = '✕';
-      x.onclick = close;
       head.appendChild(x);
     }
-    function open()  { floatBox.classList.remove('is-hidden'); cta.classList.add('is-hidden'); }
-    function close() { floatBox.classList.add('is-hidden');  cta.classList.remove('is-hidden'); }
-    cta.onclick = open;
-    if (window.innerWidth > 760) open(); else close();
     try { if (typeof map !== 'undefined' && map.attributionControl) map.attributionControl.setPosition('bottomleft'); } catch (e) {}
 
-    // Quick scenarios: set both inputs, then run
-    var presets = [].slice.call(document.querySelectorAll('#presetRow .preset-chip'));
-    var rain = document.getElementById('simRainfall'), river = document.getElementById('simRiver'), run = document.getElementById('simApplyBtn');
-    var setting = false;
-    function mark(btn) { presets.forEach(function (b) { b.classList.toggle('active', b === btn); }); }
-    presets.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        setting = true;
-        rain.value = btn.dataset.rain; rain.dispatchEvent(new Event('input', { bubbles: true }));
-        river.value = btn.dataset.river; river.dispatchEvent(new Event('input', { bubbles: true }));
-        setting = false;
-        mark(btn);
-        run.click();
-      });
-    });
-    [rain, river].forEach(function (s) { s.addEventListener('input', function () { if (!setting) mark(null); }); });
+    // open/close, quick scenarios, phone fold-away, verdict on the closed button (assets/sim_panel.js)
+    YalaSimPanel.init({ panel: floatBox, cta: cta, closeBtn: x,
+      rain: document.getElementById('simRainfall'), river: document.getElementById('simRiver'),
+      run: document.getElementById('simApplyBtn'), verdict: document.getElementById('verdict') });
   })();
 </script>
 

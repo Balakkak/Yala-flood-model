@@ -221,8 +221,8 @@ window.IV3D = (function () {
     if (!req || !req.length) return "";
     var items = req.map(function (x) { return "<li>" + x + "</li>"; }).join("");
     return '<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e5e7eb;">'
-      + '<div style="font-size:10.5px;font-weight:700;color:#7c3aed;">Required design elements (' + (std || "") + ')</div>'
-      + '<ul style="margin:3px 0 0;padding-left:16px;font-size:10.5px;color:#475569;line-height:1.5;">' + items + '</ul></div>';
+      + '<div style="font-size:12px;font-weight:700;color:#7c3aed;">Required design elements (' + (std || "") + ')</div>'
+      + '<ul style="margin:3px 0 0;padding-left:16px;font-size:12px;color:#475569;line-height:1.5;">' + items + '</ul></div>';
   }
   function addHtmlMarker(lng, lat, kind, icon, short, label, rationale, req, std) {
     var el = document.createElement("span");

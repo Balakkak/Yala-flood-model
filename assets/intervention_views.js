@@ -94,14 +94,14 @@ window.IVViews = (function () {
     // งบประมาณรวมของมาตรการที่ติ๊กอยู่ (โชว์เมื่อเปิดอย่างน้อย 1 มาตรการ)
     var budgetLine = total > 0
       ? '<div class="tot-budget"><i class="ti ti-cash"></i> Budget for the selected measures ~<b>' + fmtBaht(selectedBudgetThb()) + '</b>'
-        + ' <span style="color:#94a3b8;font-weight:400;">(rough screening costs for ranking — not real prices)</span></div>'
+        + ' <span style="color:var(--ink-500, #64748b);font-weight:400;">(rough screening costs for ranking — not real prices)</span></div>'
       : '';
     if (!flooded) det.innerHTML = 'No flooding at this water level — press <b>Simulate flood</b> to see results' + budgetLine;
     else if (total === 0) det.innerHTML = 'No measures selected — tick measures below to see the combined effect';
     else det.innerHTML = 'Flood water reduced by ~<b>' + fmt(Math.max(0, s.reduced.volume_m3)) + ' m³</b>' +
       ' · buildings kept dry ~<b>' + fmt(Math.max(0, s.reduced.buildings)) + '</b>' +
       ' · land kept dry ~<b>' + fmt(Math.max(0, s.reduced.area_rai) * 0.16) + ' ha</b>' +
-      ' <span style="color:#94a3b8;">· counts all flooding on the map, not just inside the city boundary</span>' + budgetLine;
+      ' <span style="color:var(--ink-500, #64748b);">· counts all flooding on the map, not just inside the city boundary</span>' + budgetLine;
   }
 
   // ---- แถวมาตรการโชว์แค่ชื่อ — ปุ่มลูกศรมุมขวากางรายละเอียด (กันสับสนกับการติ๊ก) ----
@@ -147,7 +147,7 @@ window.IVViews = (function () {
     if (nLevee === 0) {
       var stgNow = IVCompare.getStage(), rgS = IVCompare.stageRange();
       if (stgNow >= rgS.design - 1.0) {
-        html += '<div style="margin-top:7px;padding-top:7px;border-top:1px dashed rgba(0,0,0,.12);font-size:11px;line-height:1.5;color:#334155;">' +
+        html += '<div style="margin-top:7px;padding-top:7px;border-top:1px dashed rgba(0,0,0,.12);font-size:12px;line-height:1.5;color:#334155;">' +
           '<i class="ti ti-bulb" style="color:#b45309;"></i> At a flood this big the river pours in water faster than drains and ponds can remove it (as in the real Nov 2025 flood). ' +
           'These measures help most in <b>small to moderate floods</b> (try lowering the river slider) · for the design flood, a <b>riverbank levee</b> must be the main defence.</div>';
       }
@@ -157,14 +157,14 @@ window.IVViews = (function () {
     if (stor > 0) {
       var floodVol = s.before.volume_m3;
       var pctTxt = (floodVol > 0) ? ('≈ <b>' + (Math.round(stor / floodVol * 1000) / 10) + '%</b> of the simulated flood volume') : '';
-      html += '<div style="margin-top:7px;padding-top:7px;border-top:1px dashed rgba(0,0,0,.12);font-size:11px;line-height:1.5;color:#334155;">' +
+      html += '<div style="margin-top:7px;padding-top:7px;border-top:1px dashed rgba(0,0,0,.12);font-size:12px;line-height:1.5;color:#334155;">' +
         '<i class="ti ti-calculator" style="color:#0d9488;"></i> Selected retention ponds hold <b>~' + fmt(stor) + ' m³</b> ' + pctTxt +
         ' <span style="color:#64748b;">· volume-balance estimate — real volumes and rates need EPA SWMM</span></div>';
     }
     // สรุปคลองระบายน้ำเส้นใหม่ที่เปิด
     if (canalOn && canals.length) {
       var km = canals.reduce(function (a, c) { return a + c.length_m; }, 0) / 1000;
-      html += '<div style="margin-top:6px;font-size:11px;line-height:1.5;color:#334155;">' +
+      html += '<div style="margin-top:6px;font-size:12px;line-height:1.5;color:#334155;">' +
         '<i class="ti ti-route" style="color:#0891b2;"></i> New drainage canals: <b>' + canals.length + '</b>, ~' + km.toFixed(1) +
         ' km in total — carry local water to the river <span style="color:#64748b;">(real size and capacity need HEC-RAS/SWMM)</span></div>';
     }
@@ -221,7 +221,7 @@ window.IVViews = (function () {
     decorateRow(el);
     cb.addEventListener("change", function () {
       el.classList.toggle("on", cb.checked);
-      if (IVViews.stopPlay) IVViews.stopPlay();
+      if (IVViews.settle) IVViews.settle();
       onChange(cb.checked);
 
     });
@@ -303,7 +303,7 @@ window.IVViews = (function () {
     var m = CATS[catOrder(key)] || { key: key, label: key, icon: "ti-circle", col: "#64748b" };
     sec = document.createElement("div");
     sec.className = "cat-group"; sec.dataset.cat = key;
-    if (key === "floodgate") sec.className += " collapsed";   // 23 จุด — ย่อไว้ก่อน ไม่ให้รก
+    if (key !== "levee") sec.className += " collapsed";   // only the main defence open — the rest fold away to keep the list short
     sec.innerHTML =
       '<div class="cat-head">' +
         '<label class="cat-pick"><input type="checkbox" class="cat-all">' +
@@ -352,7 +352,7 @@ window.IVViews = (function () {
   }
   // เปิด/ปิดหมวดเดียว (ติ๊กหัวหมวด)
   function setCategory(key, on) {
-    if (IVViews.stopPlay) IVViews.stopPlay();
+    if (IVViews.settle) IVViews.settle();
     suppressBulkFocus = true;
     catToggleCbs(key).forEach(function (c) {
       if (c.checked !== on) { c.checked = on; c.dispatchEvent(new Event("change", { bubbles: true })); }
@@ -361,7 +361,7 @@ window.IVViews = (function () {
     syncSelectAllBtn();
   }
   function setAllMeasures(on) {
-    if (IVViews.stopPlay) IVViews.stopPlay();
+    if (IVViews.settle) IVViews.settle();
     var btn = $("btnSelectAll");
     // เปิด/ปิดทุกมาตรการ = รันแบบจำลองซ้ำหลายรอบ (~1–2 วิ) → โชว์สถานะกำลังคำนวณก่อน แล้วค่อยทำงานหนัก
     if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader-2 spin"></i> Calculating…'; }
@@ -425,6 +425,7 @@ window.IVViews = (function () {
         var cell = mr * NC + mc;
         var cb = el.querySelector("input");
         cb.dataset.kind = kind;
+        cb.dataset.lat = lat; cb.dataset.lng = lng;
         // งบ: แก้มลิง/คอขวดมี cost_thb ในข้อมูล · ประตูระบาย 3 ล้าน฿/จุด (ค่าสมมุติ screening)
         cb.dataset.cost = p.cost_thb || (kind === "floodgate" ? 3000000 : 0);
         // บรรทัดผลรายมาตรการ: แก้มลิงโชว์ความจุบ่อ (mass-balance) · คอขวดโชว์ปริมาตรที่สูบ/ระบายเพิ่ม (screening)
@@ -434,7 +435,7 @@ window.IVViews = (function () {
         decorateRow(el);
         cb.addEventListener("change", function () {
           el.classList.toggle("on", cb.checked);
-          if (IVViews.stopPlay) IVViews.stopPlay();
+          if (IVViews.settle) IVViews.settle();
           // สั่ง engine จำลองผลของมาตรการนี้จริง (ก่อนหน้านี้ checkbox ไม่เชื่อมกับ engine → บ่อไม่มีผล)
           if (kind === "retention") IVCompare.toggleRetention(cell, cb.checked);
           else if (kind === "bottleneck") IVCompare.toggleBottleneck(cell, cb.checked);
@@ -481,7 +482,7 @@ window.IVViews = (function () {
     cb.addEventListener("change", function () {
       el.classList.toggle("on", cb.checked);
       canalOn = cb.checked;
-      if (IVViews.stopPlay) IVViews.stopPlay();
+      if (IVViews.settle) IVViews.settle();
       if (cb.checked) { if (lmap && !lmap.hasLayer(canalLayer)) canalLayer.addTo(lmap); }
       else if (lmap) canalLayer.removeFrom(lmap);
       if (IV3D.toggleCanal) IV3D.toggleCanal(cb.checked);
@@ -530,6 +531,7 @@ window.IVViews = (function () {
     // ---- ระดับน้ำ (ฝน/แม่น้ำ/เขื่อน) ----
     function applyLevel() {
       var rain = +$("sRain").value, riverLv = +$("sRiver").value;
+      fillSlider($("sRain")); fillSlider($("sRiver"));
       $("vRain").textContent = rain; $("vRiver").textContent = riverLv.toFixed(2);
       var vf = $("vRiverFlow"); if (vf) vf.textContent = '≈ ' + Math.round(IVCompare.flowOf(riverLv));
       IVCompare.setStage(IVCompare.stageFromInputs(rain, riverLv));
@@ -540,7 +542,7 @@ window.IVViews = (function () {
       var s = IVCompare.getStage(), rg = IVCompare.stageRange(), tag = $("lvlTag");
       $("lvlStage").textContent = s.toFixed(2);
       if (s >= rg.design - 0.05) { tag.textContent = "Design flood"; tag.className = "lvl-tag design"; }
-      else if (s >= rg.onset) { tag.textContent = "Flooding starts"; tag.className = "lvl-tag onset"; }
+      else if (s >= rg.onset) { tag.textContent = "Flooding"; tag.className = "lvl-tag onset"; }
       else { tag.textContent = "Normal"; tag.className = "lvl-tag calm"; }
     }
 
@@ -562,7 +564,15 @@ window.IVViews = (function () {
       if (tlIco) tlIco.className = "ti ti-player-play";
       if (tlTxt) tlTxt.textContent = "Play flood";
     }
-    IVViews.stopPlay = stopPlay;   // expose เพื่อให้ chkLevee handler หยุด animation ก่อนเปลี่ยนระดับน้ำ
+    IVViews.stopPlay = stopPlay;
+    // ticking a measure while the water is still rising: finish the rise first, so the measure's
+    // numbers are for the flood that was chosen (the Stop button still stops where it is)
+    IVViews.settle = function () {
+      if (!playTimer) return;
+      stopPlay();
+      IVCompare.setStage(IVCompare.stageFromInputs(+$("sRain").value, +$("sRiver").value));
+      var s = $("tlSld"), p = $("tlPct"); if (s) s.value = 100; if (p) p.textContent = "100%";
+    };
     function playFlood() {
       if (playTimer) { stopPlay(); return; }
       var rng = IVCompare.stageRange();
@@ -634,9 +644,12 @@ window.IVViews = (function () {
       if (s.river != null) { var rv = Math.min(19, Math.max(15, +s.river)); $("sRiver").value = rv; $("vRiver").textContent = rv.toFixed(2); var vf = $("vRiverFlow"); if (vf && IVCompare.flowOf) vf.textContent = '≈ ' + Math.round(IVCompare.flowOf(rv)); }
       var note = $("simNote"); if (note) note.style.display = "flex";
     })();
-    // เริ่มด้วยสภาวะแห้ง (ไม่โหลดค่าน้ำท่วมจาก localStorage) — ผู้ใช้กด "จำลองน้ำท่วม" เพื่อเริ่ม
+    fillSlider($("sRain")); fillSlider($("sRiver"));
+    // start dry, then let the chosen flood rise by itself — the level readout then matches the sliders,
+    // and measures ticked from here on are measured against that flood
     IVCompare.setStage(IVCompare.stageRange().min);
     updateLevelReadout();
+    setTimeout(playFlood, 600);
     // มุมมองเริ่มต้นตาม ?v= (มาจากปุ่มหน้าต่างบนแถบนำทาง) — ค่าเริ่มต้น 3D
     var v0 = (new URLSearchParams(location.search).get("v") === "2d") ? "2d" : "3d";
     if (v0 === "3d") switchView("3d");
@@ -689,7 +702,15 @@ window.IVViews = (function () {
     var b = $("vw3d"); if (b) b.title = "The 3D view needs WebGL2, which this browser lacks — showing 2D";
   }
 
-  return { mount: mount, redraw2D: draw2D, getView: function () { return view; } };
+  // filled track for the .sim-slider look (same as the flood pages)
+  function fillSlider(s) {
+    if (!s) return;
+    var p = ((+s.value - +s.min) / (+s.max - +s.min) * 100).toFixed(1);
+    s.style.backgroundImage = "linear-gradient(to right, #0284c7 " + p + "%, #e2e8f0 " + p + "%)";
+  }
+
+  return { mount: mount, redraw2D: draw2D, getView: function () { return view; },
+    flyTo: function (lng, lat) { if (view === "3d" && IV3D.flyTo) IV3D.flyTo(lng, lat); else if (lmap) lmap.flyTo([lat, lng], 15.5, { animate: true }); } };
 })();
 
 // IV3D ถูกนิยามใน intervention_3d.js (Stage 3) — กันพังถ้ายังไม่โหลด

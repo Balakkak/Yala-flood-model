@@ -21,13 +21,13 @@
     .top { top:14px; left:14px; padding:12px 14px; max-width:300px; }
     .top h1 { margin:0 0 3px; font-size:15px; color:#0c3b6e; display:flex; align-items:center; gap:6px; }
     .top h1 .ti { color:#0ea5e9; }
-    .top p { margin:0; font-size:11.5px; color:#64748b; line-height:1.5; }
+    .top p { margin:0; font-size:12px; color:#64748b; line-height:1.5; }
     .top a { color:#0284c7; text-decoration:none; font-weight:600; }
     .legend { bottom:16px; left:14px; padding:11px 13px; }
-    .legend b { font-size:11.5px; color:#0c3b6e; }
+    .legend b { font-size:12px; color:#0c3b6e; }
     .lg-bar { width:170px; height:11px; border-radius:6px; margin:7px 0 3px;
       background:linear-gradient(90deg,#cfe8ff,#9ec9f0,#f6c66b,#ef8e4d,#d6452e); }
-    .lg-scale { display:flex; justify-content:space-between; font-size:10px; color:#64748b; }
+    .lg-scale { display:flex; justify-content:space-between; font-size:12px; color:#64748b; }
     .ctrl { bottom:16px; right:14px; padding:12px 13px; width:250px; }
     .ctrl .row { display:flex; align-items:center; gap:9px; }
     .ctrl h2 { margin:0 0 9px; font-size:12.5px; color:#0c3b6e; display:flex; align-items:center; gap:6px; }
@@ -37,9 +37,9 @@
     .btn:hover { background:#0284c7; }
     .btn.off { background:#94a3b8; }
     #fSld { flex:1 1 auto; accent-color:#0ea5e9; }
-    .ctrl .stat { display:flex; justify-content:space-between; margin-top:9px; font-size:11.5px; color:#475569; }
+    .ctrl .stat { display:flex; justify-content:space-between; margin-top:9px; font-size:12px; color:#475569; }
     .ctrl .stat b { color:#0c3b6e; }
-    .muted { color:#94a3b8; font-size:10.5px; margin-top:8px; }
+    .muted { color:var(--ink-500, #64748b); font-size:12px; margin-top:8px; }
   </style>
 </head>
 <body>
@@ -49,8 +49,8 @@
   <h1><i class="ti ti-building-skyscraper"></i> Yala in 3D</h1>
   <p><b id="bCount">…</b> buildings (Microsoft ML footprints), coloured by height<br>
      Right-drag or two fingers = tilt and rotate · <a href="dashboard.html" target="_top">2D flood map →</a></p>
-  <p style="margin:7px 0 0;padding-top:7px;border-top:1px solid #e2e8f0;font-size:10px;color:#92682a;line-height:1.45;">
-     <i class="ti ti-alert-triangle" style="font-size:11px;"></i> Flooding shown is a <b>screening</b> result on 30 m terrain data (±5 m) — not a forecast of real water levels</p>
+  <p style="margin:7px 0 0;padding-top:7px;border-top:1px solid #e2e8f0;font-size:12px;color:#92682a;line-height:1.45;">
+     <i class="ti ti-alert-triangle" style="font-size:12px;"></i> Flooding shown is a <b>screening</b> result on 30 m terrain data (±5 m) — not a forecast of real water levels</p>
 </div>
 
 <div class="panel legend">
@@ -65,7 +65,7 @@
     <button class="btn off" id="fToggle" title="Show or hide the water" aria-label="Show or hide the water"><i class="ti ti-droplet"></i></button>
     <button class="btn" id="fPlay" title="Play the timeline" aria-label="Play the timeline"><i class="ti ti-player-play"></i></button>
     <input type="range" id="fSld" min="0" value="0" step="1">
-    <span id="fTime" style="font-size:11px;color:#334155;min-width:42px;text-align:right;">0 h</span>
+    <span id="fTime" style="font-size:12px;color:#334155;min-width:42px;text-align:right;">0 h</span>
   </div>
   <div class="stat"><span>Flooded <b id="fPct">0</b>%</span><span>Depth (95th pct) <b id="fDep">0</b> m</span></div>
   <div class="muted">Water sits on the ground around building bases (screening-level depths)</div>

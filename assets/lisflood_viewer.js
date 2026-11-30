@@ -33,7 +33,7 @@
     });
     var group = L.layerGroup([overlay]);
     if (typeof layerControl !== "undefined")
-      layerControl.addOverlay(group, "LISFLOOD-FP 2D model run (hydrodynamic)");
+      layerControl.addOverlay(group, "Detailed 2D model run (LISFLOOD-FP)");
 
     // --- แผงควบคุม (สร้างเอง) ---
     var panel = document.createElement("div");

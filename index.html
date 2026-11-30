@@ -21,14 +21,11 @@
       position:absolute; z-index:5; background:rgba(255,255,255,.96); backdrop-filter:blur(8px);
       border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow-md);
     }
-    .top { top:16px; left:16px; padding:11px 14px; max-width:300px; }
-    .top h1 { margin:0 0 3px; font-size:14px; color:#0c3b6e; display:flex; align-items:center; gap:6px; }
-    .top h1 .ti { color:#0ea5e9; }
-    .top p { margin:0; font-size:11.5px; color:#64748b; line-height:1.5; }
     .legend { bottom:44px; left:14px; padding:11px 13px; } /* clear of the map attribution (bottom-left) */
-    .legend b { font-size:11.5px; color:#0c3b6e; }
+    .legend b { font-size:12px; color:#0c3b6e; }
     .lg-layers { border-top:1px solid #e2e8f0; margin-top:8px; }
-    .lg-tog { display:flex; align-items:center; gap:6px; font-size:11px; color:#475569; cursor:pointer; margin:3px 0; }
+    .lg-tog { display:flex; align-items:center; gap:6px; font-size:12px; color:#475569; cursor:pointer; margin:1px 0; min-height:24px; }
+    .lg-hint { margin:8px 0 0; font-size:12px; color:#64748b; display:flex; align-items:center; gap:5px; }
     .lg-tog input { accent-color:#0ea5e9; cursor:pointer; margin:0; }
     .lg-tog .dot { width:9px; height:9px; border-radius:50%; flex:0 0 auto; }
     .lg-tog .dot-pump { background:#0284c7; border:1.5px solid #fff; box-shadow:0 0 0 1px #0284c7; }
@@ -38,7 +35,7 @@
       background:linear-gradient(90deg,#cfe8ff,#9ec9f0,#f6c66b,#ef8e4d,#d6452e); }
     .lg-water { width:170px; height:11px; border-radius:6px; margin:7px 0 3px;
       background:linear-gradient(90deg,#8fc6e3,#2c6aa5,#05306b); }
-    .lg-scale { display:flex; justify-content:space-between; font-size:10px; color:#64748b; }
+    .lg-scale { display:flex; justify-content:space-between; font-size:12px; color:#64748b; }
     /* 3D scenario panel — same card style as the 2D page */
     .ctrl { bottom:16px; right:16px; width:352px; padding:0;
       background:#fff; backdrop-filter:none;
@@ -60,12 +57,12 @@
       font-size:13.5px; font-weight:700; color:#fff; background:linear-gradient(135deg,#0284c7,#0369a1); cursor:pointer;
       display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 4px 12px -2px rgba(3,105,161,.4); }
     .live-btn { width:100%; border:1px solid #bae6fd; border-radius:9px; padding:7px;
-      background:#f0f9ff; color:#0369a1; font-family:inherit; font-size:11.5px; font-weight:700;
+      background:#f0f9ff; color:#0369a1; font-family:inherit; font-size:12px; font-weight:700;
       cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }
     .live-btn:hover { background:#e0f2fe; }
-    .live-status { font-size:10.5px; color:#64748b; margin:5px 0 4px; line-height:1.45; }
+    .live-status { font-size:12px; color:#64748b; margin:5px 0 4px; line-height:1.45; }
     @media (max-width: 760px) {
-      .top, .legend { display:none; }
+      .legend { display:none; }
       body.sim-open .maplibregl-ctrl-bottom-right { right:0; }
     }
   </style>
@@ -79,8 +76,8 @@
       <p>Yala City Municipality · flood simulation &amp; planning</p>
     </div>
     <nav class="nav-windows" aria-label="Main sections">
-      <a id="navFlood" class="nav-win" href="index.html"><i class="ti ti-ripple"></i><span>Flood simulation</span></a>
-      <a id="navIv" class="nav-win" href="interventions.html"><i class="ti ti-shield-half"></i><span>Plan defences</span></a>
+      <a id="navFlood" class="nav-win" href="index.html" aria-label="Flood simulation" title="Flood simulation"><i class="ti ti-ripple" aria-hidden="true"></i><span>Flood simulation</span></a>
+      <a id="navIv" class="nav-win" href="interventions.html" aria-label="Plan defences" title="Plan defences"><i class="ti ti-shield-half" aria-hidden="true"></i><span>Plan defences</span></a>
     </nav>
     <div class="header-spacer"></div>
     <div class="header-meta">
@@ -100,17 +97,13 @@
       <b>The 3D model could not load</b><br>Open the site through a web server (e.g. <code>npm run dev</code>) so the terrain and building files can load — see the browser console for details.
     </div>
 
-    <div class="panel top">
-      <h1><i class="ti ti-building-skyscraper"></i> Yala in 3D</h1>
-      <p><b id="bCount">…</b> buildings (Microsoft ML footprints), coloured by height<br>
-         Right-drag or two fingers = tilt and rotate</p>
-    </div>
+    <div id="load3d" class="load-chip" role="status"><i class="ti ti-loader-2 spin"></i> Loading the 3D city…</div>
 
 <div class="panel legend">
   <b><i class="ti ti-droplet"></i> Water depth</b>
   <div class="lg-water"></div>
   <div class="lg-scale"><span>shallow</span><span>1 m</span><span>2.5 m+</span></div>
-  <b style="display:block;margin-top:8px;"><i class="ti ti-arrow-up"></i> Building height (m)</b>
+  <b style="display:block;margin-top:8px;"><i class="ti ti-arrow-up"></i> Building height (m) · <span id="bCount">…</span> buildings</b>
   <div class="lg-bar"></div>
   <div class="lg-scale"><span>6</span><span>12</span><span>16</span><span>24</span><span>30+</span></div>
   <div class="lg-layers">
@@ -119,6 +112,7 @@
     <label class="lg-tog"><input type="checkbox" id="togManholes"><span class="dot dot-mh"></span><span>Manholes &amp; grates (<span id="mhCount">9,262</span>)</span></label>
     <label class="lg-tog"><input type="checkbox" id="togWaterways"><span class="dot dot-ww"></span> Municipal waterways</label>
   </div>
+  <p class="lg-hint"><i class="ti ti-hand-move"></i> Right-drag or two fingers to tilt and turn</p>
 </div>
 
 <button id="openSim" class="cta-sim is-hidden"><i class="ti ti-adjustments-horizontal" style="font-size:18px;"></i> Flood scenario</button>
@@ -134,15 +128,15 @@
     <button class="preset-chip" type="button" data-rain="0" data-river="15.2"><b><i class="ti ti-sun"></i> Normal day</b><span>No rain · river low</span></button>
     <button class="preset-chip" type="button" data-rain="80" data-river="15.6"><b><i class="ti ti-cloud-storm"></i> Heavy rain</b><span>80 mm/hr · river normal</span></button>
     <button class="preset-chip" type="button" data-rain="10" data-river="16.5"><b><i class="ti ti-wave-sine"></i> River at bank</b><span>16.5 m · 500 m³/s</span></button>
-    <button class="preset-chip" type="button" data-rain="30" data-river="18.63"><b><i class="ti ti-alert-triangle"></i> Major flood</b><span>18.63 m · ≈ Jan 2021 flood</span></button>
+    <button class="preset-chip" type="button" data-rain="30" data-river="18.65"><b><i class="ti ti-alert-triangle"></i> Major flood</b><span>18.65 m · ≈ Jan 2021</span></button>
   </div>
   <div class="sim-row">
     <div class="sim-label-row">
       <span class="sim-label-text"><i class="ti ti-cloud-rain" style="font-size:13px;color:#0284c7;"></i> Rainfall</span>
-      <span class="sim-cur-val"><span id="vRain">40</span><span class="sim-cur-unit"> mm/hr</span></span>
+      <span class="sim-cur-val"><span id="vRain">0</span><span class="sim-cur-unit"> mm/hr</span></span>
     </div>
     <div class="sim-track-wrap">
-      <input type="range" id="sRain" class="sim-slider" min="0" max="500" value="40" step="1" aria-label="Rainfall, mm per hour">
+      <input type="range" id="sRain" class="sim-slider" min="0" max="500" value="0" step="1" aria-label="Rainfall, mm per hour">
       <span class="sim-warn-mark" style="left:calc(9px + (100% - 18px) * .06)" data-warn="⚠ 30"></span>
     </div>
     <div class="sim-scale"><span style="left:9px">0</span><span style="left:calc(9px + (100% - 18px) * .25)">125</span><span style="left:calc(9px + (100% - 18px) * .5)">250</span><span style="left:calc(9px + (100% - 18px) * .75)">375</span><span style="left:calc(100% - 9px)">500</span></div>
@@ -158,7 +152,7 @@
       <span class="sim-warn-mark" style="left:calc(9px + (100% - 18px) * .375)" data-warn="⚠ bank 16.5"></span>
     </div>
     <div class="sim-scale"><span style="left:9px">15</span><span style="left:calc(9px + (100% - 18px) * .25)">16</span><span style="left:calc(9px + (100% - 18px) * .5)">17</span><span style="left:calc(9px + (100% - 18px) * .75)">18</span><span style="left:calc(100% - 9px)">19</span></div>
-    <p class="sim-hint"><span id="rb3dLevel">Low — safe</span> · gauge X.40A, Yala (metres above sea level; includes Bang Lang Dam releases)</p>
+    <p class="sim-hint"><span id="rb3dLevel">River low</span> · gauge X.40A, Yala (metres above sea level; includes Bang Lang Dam releases)</p>
   </div>
 
   <button id="bSim" class="bigbtn"><i class="ti ti-player-play"></i> Run simulation</button>
@@ -175,7 +169,7 @@
       <div class="sim-row" style="margin-bottom:12px;">
         <div class="sim-label-row" style="margin-bottom:7px;">
           <span class="sim-label-text"><i class="ti ti-clock" style="font-size:13px;color:#0284c7;"></i> Duration</span>
-          <span style="font-size:11px;color:var(--ink-400);">longer = water spreads further</span>
+          <span style="font-size:12px;color:var(--ink-500, #64748b);">longer = water spreads further</span>
         </div>
         <div class="sim-duration-group" id="durGroup3d">
           <button class="btn-sim-duration active" data-hours="24">24 h</button>
@@ -200,6 +194,7 @@
   <!-- Timeline (same as the 2D page) -->
   <div class="timeline">
     <button id="tlPlay" class="btn-play"><i class="ti ti-player-play" style="font-size:16px;"></i> <span id="tlPlayTxt">Play flood</span></button>
+    <button id="tlEnd" class="btn-skip-end" title="Jump to the peak" aria-label="Jump to the peak"><i class="ti ti-player-skip-forward" style="font-size:16px;"></i></button>
     <button id="bReset2" class="btn-drain" title="Let the water recede"><i class="ti ti-trending-down" style="font-size:15px;"></i> Recede</button>
     <div class="track">
       <input type="range" id="tlSld" min="0" max="100" value="0" step="1" class="range-slider" aria-label="Flood progress">
@@ -216,36 +211,10 @@
 <script src="assets/live_status.js"></script>
 <script src="assets/basemap.js"></script>
 <script src="assets/about.js"></script>
+<script src="assets/sim_panel.js"></script>
 <script>
 // escape values from external data before putting them in popups — prevents XSS
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
-// Scenario panel: open by default on wide screens, CTA button brings it back after closing
-(function(){
-  var panel=document.getElementById('simCtrl'), cta=document.getElementById('openSim'), x=document.getElementById('closeSim');
-  if(!panel||!cta) return;
-  function open(){ panel.classList.remove('is-hidden'); cta.classList.add('is-hidden'); document.body.classList.add('sim-open'); }
-  function close(){ panel.classList.add('is-hidden'); cta.classList.remove('is-hidden'); document.body.classList.remove('sim-open'); }
-  cta.onclick=open; if(x) x.onclick=close;
-  if(window.innerWidth>760) open(); else close();
-})();
-
-// Quick scenarios: set both inputs, then run
-(function(){
-  var presets=[].slice.call(document.querySelectorAll('#presetRow .preset-chip'));
-  var rain=document.getElementById('sRain'), river=document.getElementById('sRiver'), run=document.getElementById('bSim');
-  var setting=false;
-  function mark(btn){ presets.forEach(function(b){ b.classList.toggle('active', b===btn); }); }
-  presets.forEach(function(btn){
-    btn.addEventListener('click', function(){
-      setting=true;
-      rain.value=btn.dataset.rain; rain.dispatchEvent(new Event('input'));
-      river.value=btn.dataset.river; river.dispatchEvent(new Event('input'));
-      setting=false; mark(btn); run.click();
-    });
-  });
-  [rain,river].forEach(function(s){ s.addEventListener('input', function(){ if(!setting) mark(null); }); });
-})();
-
 // ===== Restore slider values from the 2D page immediately (no need to wait for the map) + save on change =====
 (function restoreSlidersEarly(){
   var sR=document.getElementById('sRain'), sV=document.getElementById('sRiver');
@@ -259,6 +228,11 @@ function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function 
   }
   [sR,sV].forEach(function(s){ s&&s.addEventListener('input',save); });
 })();
+
+// Scenario panel + quick scenarios (assets/sim_panel.js) — after the restore so the matching scenario lights up
+YalaSimPanel.init({ panel:document.getElementById('simCtrl'), cta:document.getElementById('openSim'), closeBtn:document.getElementById('closeSim'),
+  rain:document.getElementById('sRain'), river:document.getElementById('sRiver'), run:document.getElementById('bSim'),
+  verdict:document.getElementById('verdict'), bodyClass:'sim-open' });
 
 // Basemap: OpenFreeMap vector tiles with English labels (falls back to OSM raster — see assets/basemap.js)
 const map = new maplibregl.Map({
@@ -298,9 +272,11 @@ async function buildScene() {
   } catch (err) {
     console.error('3D buildings failed to load — is the site served by a web server?', err);
     var ed = document.getElementById('err3d'); if (ed) ed.style.display = 'block';
+    var ld = document.getElementById('load3d'); if (ld) ld.remove();
     return;
   }
-  document.getElementById('bCount').textContent = bj.features.length.toLocaleString('en-US');
+  var ld3 = document.getElementById('load3d'); if (ld3) ld3.remove();
+  var bc = document.getElementById('bCount'); if (bc) bc.textContent = bj.features.length.toLocaleString('en-US');
   map.addSource('buildings', { type:'geojson', data: bj });
   map.addLayer({
     id:'buildings-3d', type:'fill-extrusion', source:'buildings',
@@ -342,8 +318,11 @@ async function buildScene() {
     // popup คลิกสถานีสูบ
     map.on('click', 'pumps-pt', e => {
       const p = e.features[0].properties;
+      const nm = String(p.name || '').trim(), sp = nm.indexOf(' ');   // 'P1 ปลายอุตสาหกรรม' → code + local name
+      const code = sp < 0 ? nm : nm.slice(0, sp), local = sp < 0 ? '' : nm.slice(sp + 1);
       new maplibregl.Popup({ offset: 12 }).setLngLat(e.lngLat).setHTML(
-        '<b>Pump station ' + esc(p.name || '') + '</b><br>Pumps: <b>' + esc(p.pump_count || '-') + '</b>' +
+        '<b>Pump station ' + esc(code) + '</b>' + (local ? '<br><span class="pop-local">Local name: ' + esc(local) + '</span>' : '') +
+        '<br>Pumps: <b>' + esc(p.pump_count || '-') + '</b>' +
         (p.pump_on != null ? ' (' + esc(p.pump_on) + ' running)' : '') +
         '<br>Total capacity: <b>' + (p.flow_total != null ? esc(p.flow_total) : '-') + '</b> m³/s' +
         '<br>Floodgates: ' + esc(p.gate_count || '-') + '<br>Operator: ' + esc(p.contact || '-')
@@ -472,6 +451,8 @@ async function buildScene() {
     let prog,aPos,aUv,aGnd,aArr,aDrn,uMat,uTime,uM2,uStage,posB,uvB,gndB,arrB,drnB,idxB,vao;
     const t0=performance.now();
     let stage=baseStage, target=baseStage, pgr=0, pgrFrom=0, pgrTo=0, playStart=0, playing=false, visible=false, lastStat=0;
+    let targetFrom=baseStage, targetTo=baseStage, glideStart=0, gliding=false;   // slider released with water on screen → glide to the new level
+    const GLIDE_MS=2000;
     const PLAY_MS=9000;   // เวลาเล่นน้ำขึ้นเต็มไทม์ไลน์
 
     const waterLayer = {
@@ -507,6 +488,7 @@ async function buildScene() {
         if(playing){ const k=Math.min(1,(now-playStart)/PLAY_MS);
           pgr=pgrFrom+(pgrTo-pgrFrom)*k;
           if(k>=1){ playing=false; pgr=pgrTo; tlPlayUI(false); if(pgr<=0.001) visible=false; } }
+        if(gliding){ const g=Math.min(1,(now-glideStart)/GLIDE_MS); target=targetFrom+(targetTo-targetFrom)*g; if(g>=1) gliding=false; }
         stage=baseStage+pgr*(target-baseStage);
         gl.useProgram(prog);
         gl.uniformMatrix4fv(uMat,false,mtx); gl.uniform1f(uTime,(now-t0)/1000); gl.uniform1f(uM2,M2); gl.uniform1f(uStage,stage);
@@ -539,7 +521,6 @@ async function buildScene() {
       if(elDep) elDep.textContent=med.toFixed(2);
       if(tlSld && playing) tlSld.value=(pgr*100).toFixed(0);
       if(tlPct) tlPct.textContent=Math.round(pgr*100)+'%';
-      updateVerdict(stage, landPct, med);
     }
 
     // --- คำตัดสิน: ระดับน้ำปัจจุบันเทียบ "เกณฑ์เริ่มท่วม (onset)" ---
@@ -578,7 +559,7 @@ async function buildScene() {
       const bar=document.getElementById('rb3dBar'), lab=document.getElementById('rb3dLevel');
       const q=Math.round(flowOf(h));
       if(bar) bar.style.width = Math.min(100, Math.max(0,(h-LMIN)/(LMAX-LMIN)*100)).toFixed(0) + '%';
-      const l = h<15.5?'Low — safe':h<16.2?'Normal':h<BANKLV?'Above normal':h<17.2?'Over the bank ⚠':'Major flood ⚠';
+      const l = h<15.5?'River low':h<16.2?'River normal':h<BANKLV?'River high — near the bank':h<17.2?'River over the bank ⚠':'River well over the bank ⚠';
       if(lab) lab.textContent = l;
     }
     // --- UI สไลเดอร์ + ปุ่ม + ไทม์ไลน์ ---
@@ -594,8 +575,8 @@ async function buildScene() {
       return cv[cv.length-1];
     }
     // แสดงคำตัดสินของ "ค่าที่ตั้งไว้" ทันทีเมื่อปรับสไลเดอร์ (พรีวิวก่อนกดจำลอง)
+    // verdict = result at the peak for the current slider settings, whether or not the water is on screen yet
     function previewVerdict(){
-      if(playing||visible) return;   // ระหว่างเล่นน้ำ ให้ updateStats คุมแทน
       const st=targetStage(+sRain.value,+sRiver.value), c=curveAt(st);
       updateVerdict(st, c.land_pct, c.depth_median);
     }
@@ -613,7 +594,7 @@ async function buildScene() {
     // ปุ่มระยะเวลาจำลอง (เหมือน 2D)
     document.querySelectorAll('#durGroup3d .btn-sim-duration').forEach(b=>{
       b.onclick=()=>{ document.querySelectorAll('#durGroup3d .btn-sim-duration').forEach(x=>x.classList.remove('active'));
-        b.classList.add('active'); simHours3d=+b.dataset.hours; previewVerdict(); };
+        b.classList.add('active'); simHours3d=+b.dataset.hours; previewVerdict(); scheduleAutoRun(); };
     });
     const bSim=document.getElementById('bSim'), bReset=document.getElementById('bReset2');
     const tlPlay=document.getElementById('tlPlay'), tlSld=document.getElementById('tlSld'), tlPct=document.getElementById('tlPct');
@@ -624,9 +605,25 @@ async function buildScene() {
       tlPlayUI(true); map.triggerRepaint(); }
     function ensureTarget(){ if(target<=baseStage+0.01) target=targetStage(+sRain.value,+sRiver.value); }
 
-    if(bSim) bSim.onclick=()=>{ target=targetStage(+sRain.value,+sRiver.value); pgr=0; startPlay(1); };  // จำลอง = เล่นน้ำขึ้นจาก 0
+    // Run = the water rises from dry to the peak for the current settings
+    function runSim(){ gliding=false; target=targetStage(+sRain.value,+sRiver.value); pgr=0; startPlay(1); }
+    if(bSim) bSim.onclick=runSim;
+    // Releasing a slider runs by itself: first time → full rise; water already shown → glide to the new level
+    function autoRun(){
+      const nt=targetStage(+sRain.value,+sRiver.value);
+      if(!visible){ if(nt>baseStage+0.01) runSim(); return; }
+      targetFrom=target; targetTo=nt; glideStart=performance.now(); gliding=true;
+      if(!playing && pgr<0.999) startPlay(1);
+      map.triggerRepaint();
+    }
+    let autoTimer=null;
+    function scheduleAutoRun(){ clearTimeout(autoTimer); autoTimer=setTimeout(autoRun, 400); }
+    [sRain,sRiver].forEach(s=>s&&s.addEventListener('change',scheduleAutoRun));
+    const tlEnd=document.getElementById('tlEnd');
+    if(tlEnd) tlEnd.onclick=()=>{ ensureTarget(); playing=false; tlPlayUI(false); pgr=1; visible=true; if(tlSld) tlSld.value=100; map.triggerRepaint(); };
     if(bReset) bReset.onclick=()=>{ ensureTarget(); startPlay(0); };                                              // น้ำลด = ไหลกลับลง 0
-    // ค่าจากหน้า 2D ถูกกู้คืนไว้ที่สไลเดอร์แล้ว แต่ไม่เริ่มจำลองอัตโนมัติ — ให้ผู้ใช้กด "จำลองน้ำท่วม" เอง
+    // settings carried over from another page that cause flooding → show that flood straight away
+    if(targetStage(+sRain.value,+sRiver.value)>baseStage+0.05) runSim();
     if(tlPlay) tlPlay.onclick=()=>{ if(playing){ playing=false; tlPlayUI(false); return; }
       ensureTarget(); if(pgr>=0.999) pgr=0; startPlay(1); };
     if(tlSld) tlSld.oninput=()=>{ playing=false; tlPlayUI(false);

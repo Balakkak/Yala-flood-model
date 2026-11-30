@@ -53,7 +53,7 @@
   let rainZones = [];
   let rainDrawMode = false;
   let rainZoneMultiplier = 1.5;
-  let rainZoneRadiusM = 2000;
+  let rainZoneRadiusM = 1000;   // matches the button marked active in the page (1 km)
   let _rainZoneIdCounter = 0;
   let _rainZonesDirty = false; // เพิ่ม/ลบโซนฝนแล้วยังไม่ได้ rebuild โมเดล → บังคับ rebuild ตอนกดจำลอง
 
@@ -170,6 +170,7 @@
             const majorRiverFlat = majorRiver ? flattenGeomCollection(majorRiver) : null;
             cityDrainageGlobal = cityDrainage;
             buildModel([osm, eastern, majorRiverFlat].filter(Boolean));
+            maybeAutoRun();
           });
         })
     )
@@ -402,7 +403,7 @@
     if (typeof layerControl !== "undefined") {
       layerControl.addOverlay(floodOverlay, "Flood water (animated)");
       layerControl.addOverlay(arrowOverlay, "Flow direction arrows");
-      layerControl.addOverlay(orderOverlay, "Flood order (first → last)");
+      layerControl.addOverlay(orderOverlay, "Which areas flood first");
     }
 
     badgeText();
@@ -481,6 +482,7 @@
   fetch('data/flood_response.json').then(function (r) { return r.json(); })
     .then(function (d) {
       FR = d; frBase = d.base_stage_m; frOnset = d.onset_stage_m;
+      maybeAutoRun();
       try {
         updateVerdict2D();
         // FR โหลดแบบ async → รีเฟรชค่าอ่านระดับน้ำ/อัตราการไหล เมื่อ rating curve พร้อม
@@ -638,6 +640,15 @@
     badgeText();
     render();
   }
+  // Inputs carried over from another page that cause flooding → show that flood straight away,
+  // so the map never disagrees with the verdict. Runs once, when both the curve and the model are ready.
+  let _autoRunDone = false;
+  function maybeAutoRun() {
+    if (_autoRunDone || !FR || !arrival) return;
+    _autoRunDone = true;
+    const st = frStageOf(simInputs.rainfall, simInputs.river);
+    if (st != null && st > frBase + 0.05) applySimInputs();
+  }
   let _previewTimer = null;
   function schedulePreview() { clearTimeout(_previewTimer); _previewTimer = setTimeout(previewSim, 140); }
 
@@ -648,10 +659,10 @@
     const riverLabel = document.getElementById('simRiverLevel');
     if (riverBar) riverBar.style.width = Math.min(100, Math.max(0, (h - RV.level_min_m) / (RV.level_max_m - RV.level_min_m) * 100)).toFixed(0) + '%';
     const rlabel =
-      h < 15.5 ? 'Low — safe'   :
-      h < 16.2 ? 'Normal'             :
-      h < RV.bank_level_m ? 'Above normal' :
-      h < 17.2 ? 'Over the bank ⚠'      : 'Major flood ⚠';
+      h < 15.5 ? 'River low'   :
+      h < 16.2 ? 'River normal'             :
+      h < RV.bank_level_m ? 'River high — near the bank' :
+      h < 17.2 ? 'River over the bank ⚠'      : 'River well over the bank ⚠';
     if (riverLabel) riverLabel.textContent = rlabel;
   }
 
@@ -707,10 +718,10 @@
     if (statusEl) statusEl.textContent = rainZones.length + ' rain area' + (rainZones.length > 1 ? 's' : '') + ' set — press "Run simulation" to update';
     listEl.innerHTML = rainZones.map((z, i) =>
       '<li class="sim-rain-zone-item">' +
-      '<i class="ti ti-cloud-rain" style="color:#3b82f6;font-size:11px;"></i>' +
+      '<i class="ti ti-cloud-rain" style="color:#3b82f6;font-size:12px;"></i>' +
       ' Area ' + (i + 1) + ': ×' + z.multiplier + ' · radius ' + (z.radiusM / 1000).toFixed(1) + ' km' +
       '<button class="btn-rain-remove" onclick="window.removeRainZone(' + z.id + ')">' +
-      '<i class="ti ti-x" style="font-size:10px;"></i></button>' +
+      '<i class="ti ti-x" style="font-size:12px;"></i></button>' +
       '</li>'
     ).join('');
   }
@@ -1327,7 +1338,7 @@
       fetchMockBtn.disabled = false;
       fetchMockBtn.innerHTML = '<i class="ti ti-cloud-download" style="font-size:16px;"></i>Try again';
       if (fetchStatus) fetchStatus.innerHTML =
-        'Status: <span style="color:#94a3b8">Offline — cannot reach the ThaiWater API</span>';
+        'Status: <span style="color:var(--ink-500, #64748b)">Offline — cannot reach the ThaiWater API</span>';
     }
   }
 
@@ -1405,7 +1416,7 @@
         setTimeout(function () {
           applySimInputs();
           btn.disabled = false;
-          btn.innerHTML = '<i class="ti ti-player-play" style="font-size:15px;"></i> Run again';
+          btn.innerHTML = '<i class="ti ti-player-play" style="font-size:15px;"></i> Run simulation';
         }, 40);
       };
     }
