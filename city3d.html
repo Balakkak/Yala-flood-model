@@ -1,18 +1,18 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <script src="assets/auth.js"></script>
   <script src="assets/shared_data.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>โมเดล 3D เมืองยะลา · Yala 3D City</title>
+  <title>Yala 3D City · Yala Flood GIS</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous"
         onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css'">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.44.0/dist/tabler-icons.min.css" integrity="sha384-ccZHbezhtZWmNy0cg8odL0D/jFU5k5HIls9y78Qd6lWor7rpvFIZtK0fTFG4z456" crossorigin="anonymous">
   <style>
-    html,body { margin:0; height:100%; font-family:'Sarabun',sans-serif; }
+    html,body { margin:0; height:100%; font-family:'Inter','Sarabun',system-ui,sans-serif; }
     #map { position:absolute; inset:0; }
     .panel {
       position:absolute; z-index:5; background:rgba(255,255,255,.95); backdrop-filter:blur(6px);
@@ -21,13 +21,13 @@
     .top { top:14px; left:14px; padding:12px 14px; max-width:300px; }
     .top h1 { margin:0 0 3px; font-size:15px; color:#0c3b6e; display:flex; align-items:center; gap:6px; }
     .top h1 .ti { color:#0ea5e9; }
-    .top p { margin:0; font-size:11.5px; color:#64748b; line-height:1.5; }
+    .top p { margin:0; font-size:12px; color:#64748b; line-height:1.5; }
     .top a { color:#0284c7; text-decoration:none; font-weight:600; }
     .legend { bottom:16px; left:14px; padding:11px 13px; }
-    .legend b { font-size:11.5px; color:#0c3b6e; }
+    .legend b { font-size:12px; color:#0c3b6e; }
     .lg-bar { width:170px; height:11px; border-radius:6px; margin:7px 0 3px;
       background:linear-gradient(90deg,#cfe8ff,#9ec9f0,#f6c66b,#ef8e4d,#d6452e); }
-    .lg-scale { display:flex; justify-content:space-between; font-size:10px; color:#64748b; }
+    .lg-scale { display:flex; justify-content:space-between; font-size:12px; color:#64748b; }
     .ctrl { bottom:16px; right:14px; padding:12px 13px; width:250px; }
     .ctrl .row { display:flex; align-items:center; gap:9px; }
     .ctrl h2 { margin:0 0 9px; font-size:12.5px; color:#0c3b6e; display:flex; align-items:center; gap:6px; }
@@ -37,58 +37,51 @@
     .btn:hover { background:#0284c7; }
     .btn.off { background:#94a3b8; }
     #fSld { flex:1 1 auto; accent-color:#0ea5e9; }
-    .ctrl .stat { display:flex; justify-content:space-between; margin-top:9px; font-size:11.5px; color:#475569; }
+    .ctrl .stat { display:flex; justify-content:space-between; margin-top:9px; font-size:12px; color:#475569; }
     .ctrl .stat b { color:#0c3b6e; }
-    .muted { color:#94a3b8; font-size:10.5px; margin-top:8px; }
+    .muted { color:var(--ink-500, #64748b); font-size:12px; margin-top:8px; }
   </style>
 </head>
 <body>
 <div id="map"></div>
 
 <div class="panel top">
-  <h1><i class="ti ti-building-skyscraper"></i> โมเดล 3D เมืองยะลา</h1>
-  <p>ตึก <b id="bCount">…</b> หลัง จาก Microsoft ML Footprints · ความสูงไล่สีตามระดับ<br>
-     ลากเมาส์ขวา/สองนิ้ว = เอียง-หมุน · <a href="dashboard.html" target="_top">📊 แดชบอร์ดวิเคราะห์ 2D →</a></p>
-  <p style="margin:7px 0 0;padding-top:7px;border-top:1px solid #e2e8f0;font-size:10px;color:#92682a;line-height:1.45;">
-     <i class="ti ti-alert-triangle" style="font-size:11px;"></i> ผลน้ำท่วมเป็นระดับ <b>screening</b> บน DEM FABDEM 30 ม. (±5 ม.) — ยังไม่ใช่การพยากรณ์ระดับน้ำจริง</p>
+  <h1><i class="ti ti-building-skyscraper"></i> Yala in 3D</h1>
+  <p><b id="bCount">…</b> buildings (Microsoft ML footprints), coloured by height<br>
+     Right-drag or two fingers = tilt and rotate · <a href="dashboard.html" target="_top">2D flood map →</a></p>
+  <p style="margin:7px 0 0;padding-top:7px;border-top:1px solid #e2e8f0;font-size:12px;color:#92682a;line-height:1.45;">
+     <i class="ti ti-alert-triangle" style="font-size:12px;"></i> Flooding shown is a <b>screening</b> result on 30 m terrain data (±5 m) — not a forecast of real water levels</p>
 </div>
 
 <div class="panel legend">
-  <b><i class="ti ti-arrow-up"></i> ความสูงอาคาร (ม.)</b>
+  <b><i class="ti ti-arrow-up"></i> Building height (m)</b>
   <div class="lg-bar"></div>
   <div class="lg-scale"><span>6</span><span>12</span><span>16</span><span>24</span><span>30+</span></div>
 </div>
 
 <div class="panel ctrl" id="floodCtrl" style="display:none;">
-  <h2><i class="ti ti-ripple"></i> น้ำท่วม LISFLOOD-FP บนเมือง</h2>
+  <h2><i class="ti ti-ripple"></i> LISFLOOD-FP flood over the city</h2>
   <div class="row">
-    <button class="btn off" id="fToggle" title="เปิด/ปิดชั้นน้ำ"><i class="ti ti-droplet"></i></button>
-    <button class="btn" id="fPlay" title="เล่นไทม์ไลน์"><i class="ti ti-player-play"></i></button>
+    <button class="btn off" id="fToggle" title="Show or hide the water" aria-label="Show or hide the water"><i class="ti ti-droplet"></i></button>
+    <button class="btn" id="fPlay" title="Play the timeline" aria-label="Play the timeline"><i class="ti ti-player-play"></i></button>
     <input type="range" id="fSld" min="0" value="0" step="1">
-    <span id="fTime" style="font-size:11px;color:#334155;min-width:42px;text-align:right;">0 ชม.</span>
+    <span id="fTime" style="font-size:12px;color:#334155;min-width:42px;text-align:right;">0 h</span>
   </div>
-  <div class="stat"><span>พื้นที่ท่วม <b id="fPct">0</b>%</span><span>ลึก P95 <b id="fDep">0</b> ม.</span></div>
-  <div class="muted">ชั้นน้ำวางบนพื้น เห็นน้ำล้อมฐานตึก (depth ระดับ screening)</div>
+  <div class="stat"><span>Flooded <b id="fPct">0</b>%</span><span>Depth (95th pct) <b id="fDep">0</b> m</span></div>
+  <div class="muted">Water sits on the ground around building bases (screening-level depths)</div>
 </div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
-<!-- unpkg ล่ม/โหลดพลาด → สลับไป jsdelivr (ไฟล์ npm เดียวกัน SRI เดิม) — กันหน้าขาวทั้งจอ -->
+<!-- unpkg down → fall back to jsdelivr (same npm file, same SRI) so the page never goes blank -->
 <script>window.maplibregl||document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"><\/script>')</script>
+<script src="assets/basemap.js"></script>
 <script>
 const map = new maplibregl.Map({
   container: 'map',
-  style: {
-    version: 8,
-    glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
-    sources: {
-      osm: { type:'raster', tiles:['https://a.tile.openstreetmap.org/{z}/{x}/{y}.png',
-             'https://b.tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize:256,
-             attribution:'© OpenStreetMap' }
-    },
-    layers: [{ id:'osm', type:'raster', source:'osm' }]
-  },
+  style: YalaBasemap.styleUrl,   // English-label vector basemap (falls back to OSM raster — assets/basemap.js)
   center: [101.2845, 6.547], zoom: 14.2, pitch: 58, bearing: -22, maxZoom: 19
 });
+YalaBasemap.watchFallback(map);
 map.addControl(new maplibregl.NavigationControl({ visualizePitch:true }), 'top-right');
 map.addControl(new maplibregl.AttributionControl({ compact:true }));
 
@@ -114,7 +107,7 @@ async function buildScene() {
 
   // ---- 3D buildings ----
   const bj = await (await fetch('data/yala_buildings.geojson')).json();
-  document.getElementById('bCount').textContent = bj.features.length.toLocaleString();
+  document.getElementById('bCount').textContent = bj.features.length.toLocaleString('en-US');
   map.addSource('buildings', { type:'geojson', data: bj });
   map.addLayer({
     id:'buildings-3d', type:'fill-extrusion', source:'buildings',
@@ -246,7 +239,7 @@ async function buildScene() {
 
     function updateStats(){
       const i=Math.round(tt), f=stat[i]||{};
-      sld.value=i; tlab.textContent=(f.t_hours!=null?f.t_hours:'')+' ชม.';
+      sld.value=i; tlab.textContent=(f.t_hours!=null?f.t_hours:'')+' h';
       pct.textContent=(f.flooded_pct!=null?f.flooded_pct:'0');
       dep.textContent=(f.depth_p95!=null?f.depth_p95:(f.max_depth!=null?f.max_depth:0));
     }
@@ -261,7 +254,7 @@ async function buildScene() {
     };
     sld.oninput=()=>{ pause(); tt=parseInt(sld.value,10); kick(); };
     updateStats();
-  } catch(e){ console.warn('น้ำ 3D ใช้ไม่ได้ (ตรวจ water3d.json / WebGL)', e); }
+  } catch(e){ console.warn('3D water unavailable (check water3d.json / WebGL)', e); }
 }
 // ยิงหลายทางกัน 'load' ไม่ทำงาน (เช่นตอนฝังใน iframe/modal ที่เริ่มซ่อนอยู่)
 map.on('load', buildScene);

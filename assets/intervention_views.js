@@ -67,11 +67,10 @@ window.IVViews = (function () {
   function fmtBaht(thb) {
     var m = thb / 1e6;
     if (m >= 1) {
-      var t = Math.round(m).toLocaleString() + " ล้านบาท";
-      if (m >= 1000) t += " (~" + (Math.round(m / 100) / 10).toLocaleString() + " พันล้าน)";
-      return t;
+      if (m >= 1000) return "THB " + (Math.round(m / 100) / 10).toLocaleString("en-US") + " billion";
+      return "THB " + Math.round(m).toLocaleString("en-US") + " million";
     }
-    return Math.round(thb).toLocaleString() + " บาท";
+    return "THB " + Math.round(thb).toLocaleString("en-US");
   }
   // งบรวมของมาตรการที่ติ๊กอยู่ = ผลบวก data-cost ของทุกแถวที่เลือก (ค่าสมมุติ screening)
   function selectedBudgetThb() {
@@ -91,24 +90,24 @@ window.IVViews = (function () {
     green.style.width = (flooded ? pct : 0) + "%";
     $("totLeft").textContent = remain + "%";
     $("totRight").textContent = pct + "%";
-    cnt.textContent = total + " มาตรการ";
+    cnt.textContent = total + (total === 1 ? " measure" : " measures");
     // งบประมาณรวมของมาตรการที่ติ๊กอยู่ (โชว์เมื่อเปิดอย่างน้อย 1 มาตรการ)
     var budgetLine = total > 0
-      ? '<div class="tot-budget"><i class="ti ti-cash"></i> งบประมาณรวมที่เลือก ~<b>' + fmtBaht(selectedBudgetThb()) + '</b>'
-        + ' <span style="color:#94a3b8;font-weight:400;">(ค่าสมมุติ screening — จัดลำดับ benefit/cost ไม่ใช่ราคาจริง)</span></div>'
+      ? '<div class="tot-budget"><i class="ti ti-cash"></i> Budget for the selected measures ~<b>' + fmtBaht(selectedBudgetThb()) + '</b>'
+        + ' <span style="color:var(--ink-500, #64748b);font-weight:400;">(rough screening costs for ranking — not real prices)</span></div>'
       : '';
-    if (!flooded) det.innerHTML = 'ยังไม่มีน้ำท่วมที่ระดับนี้ — กด <b>จำลองน้ำท่วม</b> เพื่อดูผล' + budgetLine;
-    else if (total === 0) det.innerHTML = 'ยังไม่เปิดมาตรการ — ติ๊กมาตรการด้านล่างเพื่อดูผลรวม';
-    else det.innerHTML = 'ลดปริมาตรน้ำท่วม ~<b>' + fmt(Math.max(0, s.reduced.volume_m3)) + ' ลบ.ม.</b>' +
-      ' · อาคารพ้นน้ำ ~<b>' + fmt(Math.max(0, s.reduced.buildings)) + ' หลัง</b>' +
-      ' · พื้นที่แห้งลง ~<b>' + fmt(Math.max(0, s.reduced.area_rai)) + ' ไร่</b>' +
-      ' <span style="color:#94a3b8;">· นับน้ำท่วมทั้งพื้นที่บนแผนที่ ไม่จำกัดเขต</span>' + budgetLine;
+    if (!flooded) det.innerHTML = 'No flooding at this water level — press <b>Simulate flood</b> to see results' + budgetLine;
+    else if (total === 0) det.innerHTML = 'No measures selected — tick measures below to see the combined effect';
+    else det.innerHTML = 'Flood water reduced by ~<b>' + fmt(Math.max(0, s.reduced.volume_m3)) + ' m³</b>' +
+      ' · buildings kept dry ~<b>' + fmt(Math.max(0, s.reduced.buildings)) + '</b>' +
+      ' · land kept dry ~<b>' + fmt(Math.max(0, s.reduced.area_rai) * 0.16) + ' ha</b>' +
+      ' <span style="color:var(--ink-500, #64748b);">· counts all flooding on the map, not just inside the city boundary</span>' + budgetLine;
   }
 
   // ---- แถวมาตรการโชว์แค่ชื่อ — ปุ่มลูกศรมุมขวากางรายละเอียด (กันสับสนกับการติ๊ก) ----
   function decorateRow(el) {
     var btn = document.createElement("button");
-    btn.type = "button"; btn.className = "tog-more"; btn.title = "ดูรายละเอียดมาตรการ";
+    btn.type = "button"; btn.className = "tog-more"; btn.title = "Show details"; btn.setAttribute("aria-label", "Show details");
     btn.innerHTML = '<i class="ti ti-chevron-down"></i>';
     btn.addEventListener("click", function (e) {
       e.preventDefault(); e.stopPropagation();   // อย่าให้ label ติ๊ก checkbox
@@ -132,48 +131,48 @@ window.IVViews = (function () {
     updateTotalGauge(s, total);
     if (total === 0) {
       res.className = "prot-result none";
-      res.innerHTML = '<i class="ti ti-info-circle"></i> ยังไม่เปิดมาตรการ — น้ำท่วมเต็มตามระดับที่จำลอง';
+      res.innerHTML = '<i class="ti ti-info-circle"></i> No measures selected — the map shows flooding with today\'s defences';
       var pe0 = $("cmpPump"); if (pe0) pe0.style.display = "none";
       return;
     }
     res.className = "prot-result";
     // ทุกมาตรการวัดผลจากโมเดลเดียวกัน: คันกั้นตัดเส้นทางน้ำ (connectivity) · มาตรการระบาย/หน่วง
     // หักปริมาตรที่ดัก/ระบายได้ (mass-balance) ออกจากผืนน้ำท้ายน้ำที่จุดนั้นเชื่อมถึง
-    var html = '<i class="ti ti-shield-check"></i> เปิด ' + total + ' มาตรการ · อาคารพ้นน้ำ <b>~' +
-      fmt(s.reduced.buildings) + ' หลัง</b> · ลดปริมาตรน้ำท่วม <b>~' + s.reduced.volume_pct + '%</b>' +
+    var html = '<i class="ti ti-shield-check"></i> ' + total + (total === 1 ? ' measure' : ' measures') + ' on · buildings kept dry <b>~' +
+      fmt(s.reduced.buildings) + '</b> · flood water reduced <b>~' + s.reduced.volume_pct + '%</b>' +
       (nLevee > 0
-        ? ' <span style="color:#64748b;">(คันกั้นตัดเส้นทางน้ำจากแม่น้ำ — แบบจำลอง connectivity)</span>'
-        : ' <span style="color:#64748b;">(หักปริมาตรที่ดัก/ระบายได้ออกจากผืนน้ำท้ายน้ำที่มาตรการเชื่อมถึง — mass-balance screening · ต้องยืนยัน SWMM)</span>');
+        ? ' <span style="color:#64748b;">(levees cut off the river\'s path into the city — connectivity model)</span>'
+        : ' <span style="color:#64748b;">(stored/drained volume removed from the connected flood water downstream — volume-balance estimate, to be confirmed with SWMM)</span>');
     // insight: มาตรการกลุ่มระบาย/หน่วงเห็นผลตามระดับน้ำ — เหตุการณ์ใหญ่ต้องมีคันกั้นเป็นหลักร่วม
     if (nLevee === 0) {
       var stgNow = IVCompare.getStage(), rgS = IVCompare.stageRange();
       if (stgNow >= rgS.design - 1.0) {
-        html += '<div style="margin-top:7px;padding-top:7px;border-top:1px dashed rgba(0,0,0,.12);font-size:11px;line-height:1.5;color:#334155;">' +
-          '<i class="ti ti-bulb" style="color:#b45309;"></i> ที่น้ำใหญ่ระดับนี้ แม่น้ำเทน้ำเข้ามากกว่าที่ระบบระบาย/หน่วงจะเอาออกทัน (เหมือนเหตุการณ์จริง พ.ย. 2568) — ' +
-          'มาตรการกลุ่มนี้เห็นผลชัดที่น้ำท่วม<b>ระดับเริ่ม–ปานกลาง</b> (ลองลดสไลเดอร์แม่น้ำ) · เหตุการณ์ออกแบบต้องใช้<b>แนวคันกั้นริมแม่น้ำ</b>เป็นมาตรการหลักร่วมด้วย</div>';
+        html += '<div style="margin-top:7px;padding-top:7px;border-top:1px dashed rgba(0,0,0,.12);font-size:12px;line-height:1.5;color:#334155;">' +
+          '<i class="ti ti-bulb" style="color:#b45309;"></i> At a flood this big the river pours in water faster than drains and ponds can remove it (as in the real Nov 2025 flood). ' +
+          'These measures help most in <b>small to moderate floods</b> (try lowering the river slider) · for the design flood, a <b>riverbank levee</b> must be the main defence.</div>';
       }
     }
     // Mass-balance ของแก้มลิง (ซื่อตรง): ปริมาตรกักเก็บ เทียบปริมาตรน้ำท่วมที่จำลอง
     var stor = IVCompare.retentionStorage ? IVCompare.retentionStorage() : 0;
     if (stor > 0) {
       var floodVol = s.before.volume_m3;
-      var pctTxt = (floodVol > 0) ? ('≈ <b>' + (Math.round(stor / floodVol * 1000) / 10) + '%</b> ของปริมาตรน้ำท่วมที่จำลอง') : '';
-      html += '<div style="margin-top:7px;padding-top:7px;border-top:1px dashed rgba(0,0,0,.12);font-size:11px;line-height:1.5;color:#334155;">' +
-        '<i class="ti ti-calculator" style="color:#0d9488;"></i> แก้มลิงที่เปิดกักน้ำรวม <b>~' + fmt(stor) + ' ลบ.ม.</b> ' + pctTxt +
-        ' <span style="color:#64748b;">· ประเมินแบบสมดุลปริมาตร (mass-balance) — ปริมาตร/อัตราจริงต้องยืนยันด้วย EPA SWMM</span></div>';
+      var pctTxt = (floodVol > 0) ? ('≈ <b>' + (Math.round(stor / floodVol * 1000) / 10) + '%</b> of the simulated flood volume') : '';
+      html += '<div style="margin-top:7px;padding-top:7px;border-top:1px dashed rgba(0,0,0,.12);font-size:12px;line-height:1.5;color:#334155;">' +
+        '<i class="ti ti-calculator" style="color:#0d9488;"></i> Selected retention ponds hold <b>~' + fmt(stor) + ' m³</b> ' + pctTxt +
+        ' <span style="color:#64748b;">· volume-balance estimate — real volumes and rates need EPA SWMM</span></div>';
     }
     // สรุปคลองระบายน้ำเส้นใหม่ที่เปิด
     if (canalOn && canals.length) {
       var km = canals.reduce(function (a, c) { return a + c.length_m; }, 0) / 1000;
-      html += '<div style="margin-top:6px;font-size:11px;line-height:1.5;color:#334155;">' +
-        '<i class="ti ti-route" style="color:#0891b2;"></i> คลองระบายน้ำเส้นใหม่ <b>' + canals.length + ' เส้น</b> รวม ~' + km.toFixed(1) +
-        ' กม. — ระบายน้ำท้องถิ่นออกสู่แม่น้ำ <span style="color:#64748b;">(ขนาด/ความจุจริงต้อง HEC-RAS/SWMM)</span></div>';
+      html += '<div style="margin-top:6px;font-size:12px;line-height:1.5;color:#334155;">' +
+        '<i class="ti ti-route" style="color:#0891b2;"></i> New drainage canals: <b>' + canals.length + '</b>, ~' + km.toFixed(1) +
+        ' km in total — carry local water to the river <span style="color:#64748b;">(real size and capacity need HEC-RAS/SWMM)</span></div>';
     }
     res.innerHTML = html;
     // หมายเหตุสถานีสูบเมื่อเปิดคันกั้นที่ต้องสูบร่วม
     var pumps = IVCompare.levees().filter(function (l) { return IVCompare.isEnabled(l.rank) && l.needs_pump; });
     var pe = $("cmpPump");
-    if (pumps.length) { pe.style.display = "block"; pe.innerHTML = '<i class="ti ti-windmill"></i> คันกั้นที่เปิด ' + pumps.length + ' จุด เป็นแบบล้อมพื้นที่ — ต้องมี<b>สถานีสูบระบายน้ำภายใน</b>ร่วมเสมอ'; }
+    if (pumps.length) { pe.style.display = "block"; pe.innerHTML = '<i class="ti ti-windmill"></i> ' + pumps.length + ' selected levee section' + (pumps.length === 1 ? '' : 's') + ' enclose an area — each always needs an <b>inside pump station</b>'; }
     else { pe.style.display = "none"; }
   }
 
@@ -193,7 +192,7 @@ window.IVViews = (function () {
     impactRows.forEach(function (row) {
       if (!row.cb.checked) { row.box.style.display = "none"; return; }
       if (!s || s.before.volume_m3 <= 0) {
-        row.box.innerHTML = '<i class="ti ti-droplet-off"></i> ยังไม่มีน้ำท่วมที่ระดับนี้ — กด <b>จำลองน้ำท่วม</b> เพื่อดูผลของมาตรการ';
+        row.box.innerHTML = '<i class="ti ti-droplet-off"></i> No flooding at this level — press <b>Simulate flood</b> to see this measure\'s effect';
         row.box.style.display = "block";
         return;
       }
@@ -202,9 +201,9 @@ window.IVViews = (function () {
       var dv = Math.max(0, m.volume_m3), db = Math.max(0, m.buildings);
       var pct = Math.round(dv / s.before.volume_m3 * 1000) / 10;
       row.box.innerHTML = '<i class="ti ti-droplet-down"></i> ' + (row.volNote ? row.volNote + " · " : "") +
-        'ช่วยลดน้ำท่วม ~<b>' + fmt(dv) + ' ลบ.ม.</b> = <b>' + pct + '%</b> ของน้ำท่วมทั้งพื้นที่' +
-        (db > 0 ? ' · อาคารพ้นน้ำ ~<b>' + fmt(db) + ' หลัง</b>' : '') +
-        (dv <= 0 ? ' <span style="color:#64748b;">(ยังไม่เห็นผลเพิ่ม — น้ำระดับนี้มากเกินกว่ามาตรการนี้ หรือมาตรการอื่นที่เปิดอยู่คลุมพื้นที่แล้ว · ลองลดสไลเดอร์แม่น้ำ)</span>' : '');
+        'Reduces flooding by ~<b>' + fmt(dv) + ' m³</b> = <b>' + pct + '%</b> of all flood water' +
+        (db > 0 ? ' · ~<b>' + fmt(db) + '</b> buildings kept dry' : '') +
+        (dv <= 0 ? ' <span style="color:#64748b;">(no extra effect — the flood is too big for this measure, or another selected measure already covers this area · try lowering the river slider)</span>' : '');
       row.box.style.display = "block";
     });
   }
@@ -222,7 +221,7 @@ window.IVViews = (function () {
     decorateRow(el);
     cb.addEventListener("change", function () {
       el.classList.toggle("on", cb.checked);
-      if (IVViews.stopPlay) IVViews.stopPlay();
+      if (IVViews.settle) IVViews.settle();
       onChange(cb.checked);
 
     });
@@ -238,12 +237,12 @@ window.IVViews = (function () {
       el.innerHTML =
         '<input type="checkbox" data-rank="' + lv.rank + '" data-kind="levee" data-cost="' + (lv.cost_thb || 0) + '">' +
         '<div><div class="t"><i class="ti ti-shield-half" style="color:#78716c;"></i> ' + lv.label + '</div>' +
-        '<div class="d">ป้องกัน ~' + lv.protected + ' หลัง · ~' + (lv.cost_thb / 1e6).toFixed(0) + ' ล้าน฿' +
-        (lv.length_m ? ' · ยาว ~' + (lv.length_m / 1000).toFixed(1) + ' กม.' : '') +
-        (lv.needs_pump ? ' · ต้องมีประตูระบาย/สูบ' : '') +
-        '<br><span style="color:#047857;">วางริมตลิ่งฝั่งเมือง · เลี่ยงรอยอาคาร (ทับ ' + (lv.bld_under_wall || 0) + ' หลัง)</span>' +
-        (lv.gates != null ? '<br><span style="color:#6d28d9;"><i class="ti ti-door"></i> ต้องมีประตูระบาย/สูบ ' + lv.gates + ' จุด (ตัดถนน)</span>' : '') +
-        (lv.newly_flooded != null ? '<br><span style="color:#b45309;"><i class="ti ti-scale"></i> No-Adverse-Impact: อาคารกระทบเพิ่ม ' + lv.newly_flooded + ' — ต้องยืนยัน HEC-RAS 2D</span>' : '') +
+        '<div class="d">Protects ~' + lv.protected + ' buildings · ~THB ' + (lv.cost_thb / 1e6).toFixed(0) + ' million' +
+        (lv.length_m ? ' · ~' + (lv.length_m / 1000).toFixed(1) + ' km long' : '') +
+        (lv.needs_pump ? ' · needs a floodgate/pump' : '') +
+        '<br><span style="color:#047857;">Runs along the city-side bank · avoids buildings (' + (lv.bld_under_wall || 0) + ' on the line)</span>' +
+        (lv.gates != null ? '<br><span style="color:#6d28d9;"><i class="ti ti-door"></i> Needs ' + lv.gates + ' floodgate/pump point' + (lv.gates === 1 ? '' : 's') + ' (road crossings)</span>' : '') +
+        (lv.newly_flooded != null ? '<br><span style="color:#b45309;"><i class="ti ti-scale"></i> No-adverse-impact check: ' + lv.newly_flooded + ' extra buildings affected — confirm with HEC-RAS 2D</span>' : '') +
         '</div></div>';
       var cb = el.querySelector("input");
       attachImpact(el, cb, "levee", lv.rank);
@@ -263,15 +262,15 @@ window.IVViews = (function () {
     var pumpN = IVCompare.pumpCount ? IVCompare.pumpCount() : 0;
     if (pumpN > 0) catBody("extra").appendChild(makeExtraToggle(
       "pumpup", "ti-windmill", "#0284c7",
-      "เพิ่มกำลังสถานีสูบน้ำเดิม (" + pumpN + " สถานี)",
-      "อัปเกรดเครื่องสูบ + เครื่องสำรอง/ไฟสำรอง ที่สถานีสูบของเทศบาลที่มีอยู่แล้ว · เห็นผลรอบย่านรับน้ำของสถานี (รัศมีบริการ ~240 ม.) · ไม่ต้องเวนคืนที่ดิน (screening · อัตราสูบจริงต้อง SWMM)",
+      "Upgrade the existing pump stations (" + pumpN + ")",
+      "New and backup pumps plus backup power at the municipality's existing stations · helps around each station (about 240 m) · no land purchase needed (screening · real pump rates need SWMM)",
       function (on) { if (IVCompare.togglePumpUpgrade) IVCompare.togglePumpUpgrade(on); },
       pumpN * 5000000));   // สูบ 5 ล้าน฿/สถานี (ค่าสมมุติตาม cost_note)
     var dkm = IVCompare.dredgeKm ? IVCompare.dredgeKm() : 0;
     if (dkm > 0) catBody("extra").appendChild(makeExtraToggle(
       "dredge", "ti-backhoe", "#b45309",
-      "ขุดลอกคลอง/คูระบายน้ำเดิม (โครงข่าย ~" + Math.round(dkm) + " กม.)",
-      "เพิ่มความจุคลองระบายที่มีอยู่ทั้งโครงข่าย — ทำได้เร็ว งบต่ำ · น้ำตามแนวคลองและพื้นที่ข้างเคียงตื้นลง (screening · หน้าตัด/ความจุจริงต้อง HEC-RAS/SWMM)",
+      "Dredge existing canals and drains (~" + Math.round(dkm) + " km network)",
+      "Adds capacity to the whole existing canal network — quick and cheap · water along canals and nearby areas gets shallower (screening · real cross-sections need HEC-RAS/SWMM)",
       function (on) { if (IVCompare.toggleDredge) IVCompare.toggleDredge(on); },
       Math.round(dkm * 500000)));      // ขุดลอก 0.5 ล้าน฿/กม. (ค่าสมมุติ screening)
     syncCats();
@@ -288,12 +287,12 @@ window.IVViews = (function () {
   // ================= หมวดมาตรการ + เลือก/ล้างทั้งหมด =================
   // แบ่งมาตรการเป็นหมวด — หัวหมวดมีติ๊ก "เลือกทั้งหมวด" (checked/บางส่วน) + ปุ่มย่อ/ขยาย
   var CATS = [
-    { key: "levee",      label: "คันกั้นริมแม่น้ำ",           icon: "ti-shield-half", col: "#78716c" },
-    { key: "retention",  label: "แก้มลิง / บ่อหน่วงน้ำ",       icon: "ti-droplet",     col: "#0d9488" },
-    { key: "bottleneck", label: "คอขวด / เพิ่มท่อระบาย",      icon: "ti-traffic-cone",col: "#ea580c" },
-    { key: "floodgate",  label: "ประตูระบาย / กันน้ำย้อน",     icon: "ti-door",        col: "#7c3aed" },
-    { key: "extra",      label: "มาตรการเสริม (ใช้ของเดิม)",  icon: "ti-tools",       col: "#0284c7" },
-    { key: "canal",      label: "คลองระบายน้ำเส้นใหม่",        icon: "ti-route",       col: "#0891b2" }
+    { key: "levee",      label: "Riverbank levees",           icon: "ti-shield-half", col: "#78716c" },
+    { key: "retention",  label: "Retention ponds",       icon: "ti-droplet",     col: "#0d9488" },
+    { key: "bottleneck", label: "Drainage bottlenecks",      icon: "ti-traffic-cone",col: "#ea580c" },
+    { key: "floodgate",  label: "Floodgates / backflow valves",     icon: "ti-door",        col: "#7c3aed" },
+    { key: "extra",      label: "Upgrade existing systems",  icon: "ti-tools",       col: "#0284c7" },
+    { key: "canal",      label: "New drainage canals",        icon: "ti-route",       col: "#0891b2" }
   ];
   function catOrder(key) { for (var i = 0; i < CATS.length; i++) if (CATS[i].key === key) return i; return 99; }
   // ได้ body ของหมวด (สร้างหัวหมวดครั้งแรก + แทรกตามลำดับ CATS แม้โหลดแบบ async)
@@ -304,13 +303,13 @@ window.IVViews = (function () {
     var m = CATS[catOrder(key)] || { key: key, label: key, icon: "ti-circle", col: "#64748b" };
     sec = document.createElement("div");
     sec.className = "cat-group"; sec.dataset.cat = key;
-    if (key === "floodgate") sec.className += " collapsed";   // 23 จุด — ย่อไว้ก่อน ไม่ให้รก
+    if (key !== "levee") sec.className += " collapsed";   // only the main defence open — the rest fold away to keep the list short
     sec.innerHTML =
       '<div class="cat-head">' +
         '<label class="cat-pick"><input type="checkbox" class="cat-all">' +
           '<span class="cat-name"><i class="ti ' + m.icon + '" style="color:' + m.col + ';"></i> ' + m.label + '</span>' +
           '<span class="cat-count"></span></label>' +
-        '<button class="cat-collapse" type="button" title="ย่อ/ขยาย"><i class="ti ti-chevron-up"></i></button>' +
+        '<button class="cat-collapse" type="button" title="Collapse / expand" aria-label="Collapse or expand"><i class="ti ti-chevron-up"></i></button>' +
       '</div><div class="cat-body"></div>';
     // แทรกให้อยู่ตามลำดับหมวด
     var groups = [].slice.call(host.querySelectorAll(".cat-group")), before = null;
@@ -348,12 +347,12 @@ window.IVViews = (function () {
     var allOn = cbs.length > 0 && cbs.every(function (c) { return c.checked; });
     btn.classList.toggle("on", allOn);
     btn.innerHTML = allOn
-      ? '<i class="ti ti-square-off"></i> ล้างทั้งหมด'
-      : '<i class="ti ti-checks"></i> เลือกทั้งหมด';
+      ? '<i class="ti ti-square-off"></i> Clear all'
+      : '<i class="ti ti-checks"></i> Select all';
   }
   // เปิด/ปิดหมวดเดียว (ติ๊กหัวหมวด)
   function setCategory(key, on) {
-    if (IVViews.stopPlay) IVViews.stopPlay();
+    if (IVViews.settle) IVViews.settle();
     suppressBulkFocus = true;
     catToggleCbs(key).forEach(function (c) {
       if (c.checked !== on) { c.checked = on; c.dispatchEvent(new Event("change", { bubbles: true })); }
@@ -362,10 +361,10 @@ window.IVViews = (function () {
     syncSelectAllBtn();
   }
   function setAllMeasures(on) {
-    if (IVViews.stopPlay) IVViews.stopPlay();
+    if (IVViews.settle) IVViews.settle();
     var btn = $("btnSelectAll");
     // เปิด/ปิดทุกมาตรการ = รันแบบจำลองซ้ำหลายรอบ (~1–2 วิ) → โชว์สถานะกำลังคำนวณก่อน แล้วค่อยทำงานหนัก
-    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader-2 spin"></i> กำลังคำนวณ…'; }
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader-2 spin"></i> Calculating…'; }
     var run = function () {
       suppressBulkFocus = true;                   // กดทีเดียว — ไม่บินแผนที่ต่อจุด
       allToggleCbs().forEach(function (c) {
@@ -403,15 +402,15 @@ window.IVViews = (function () {
 
         var detail;
         if (kind === "retention") {
-          var land = (p.buildings_on_site === 0 && (p.road_on_site || 0) === 0) ? " · ที่ว่าง ไม่ทับอาคาร/ถนน"
-            : (p.buildings_on_site === 0 ? " · เลี่ยงอาคารแล้ว" + ((p.road_on_site || 0) > 0 ? " (มีถนนพาด)" : "")
-            : (p.buildings_on_site != null ? " · มีอาคาร ~" + p.buildings_on_site + " หลัง" : ""));
-          detail = "บ่อหน่วง ~" + (p.area_rai || "?") + " ไร่ · เก็บ ~" + ((p.storage_m3 || 0).toLocaleString()) + " ลบ.ม." + land;
+          var land = (p.buildings_on_site === 0 && (p.road_on_site || 0) === 0) ? " · open land, no buildings or roads"
+            : (p.buildings_on_site === 0 ? " · avoids buildings" + ((p.road_on_site || 0) > 0 ? " (a road crosses it)" : "")
+            : (p.buildings_on_site != null ? " · ~" + p.buildings_on_site + " buildings on site" : ""));
+          detail = "Pond ~" + (p.area_rai ? (p.area_rai * 0.16).toFixed(1) : "?") + " ha · holds ~" + ((p.storage_m3 || 0).toLocaleString("en-US")) + " m³" + land;
         } else if (kind === "bottleneck") {
-          var spot = p.relocated ? " · ขยับเลี่ยงอาคารแล้ว" : (p.on_road ? " · ตั้งริมถนนได้" : "");
-          detail = "ความจุระบายปัจจุบัน " + (p.drain_cm != null ? p.drain_cm + " ซม." : "ต่ำ") + " · ควรเพิ่มท่อ/สูบ" + spot;
+          var spot = p.relocated ? " · moved to avoid buildings" : (p.on_road ? " · fits beside the road" : "");
+          detail = "Current drain capacity " + (p.drain_cm != null ? p.drain_cm + " cm" : "low") + " · needs bigger pipes or a pump" + spot;
         } else {
-          detail = "ติดตั้งตรงจุดน้ำล้นริมคลอง/แม่น้ำหลัก เพื่อบล็อกน้ำไหลย้อนเข้าท่อ";
+          detail = "Fitted where canals/the river overflow, to stop water flowing back up the drains";
         }
 
         var el = document.createElement("label");
@@ -426,16 +425,17 @@ window.IVViews = (function () {
         var cell = mr * NC + mc;
         var cb = el.querySelector("input");
         cb.dataset.kind = kind;
+        cb.dataset.lat = lat; cb.dataset.lng = lng;
         // งบ: แก้มลิง/คอขวดมี cost_thb ในข้อมูล · ประตูระบาย 3 ล้าน฿/จุด (ค่าสมมุติ screening)
         cb.dataset.cost = p.cost_thb || (kind === "floodgate" ? 3000000 : 0);
         // บรรทัดผลรายมาตรการ: แก้มลิงโชว์ความจุบ่อ (mass-balance) · คอขวดโชว์ปริมาตรที่สูบ/ระบายเพิ่ม (screening)
-        if (kind === "retention") attachImpact(el, cb, "ret", cell, 'กักน้ำเข้าบ่อ ~<b>' + fmt(p.storage_m3 || 7200) + ' ลบ.ม.</b>');
-        else if (kind === "bottleneck") attachImpact(el, cb, "btl", cell, 'สูบ/ระบายเพิ่ม ~<b>12,000 ลบ.ม.</b>');
+        if (kind === "retention") attachImpact(el, cb, "ret", cell, 'Stores ~<b>' + fmt(p.storage_m3 || 7200) + ' m³</b>');
+        else if (kind === "bottleneck") attachImpact(el, cb, "btl", cell, 'Pumps/drains an extra ~<b>12,000 m³</b>');
         else attachImpact(el, cb, "gate", cell);
         decorateRow(el);
         cb.addEventListener("change", function () {
           el.classList.toggle("on", cb.checked);
-          if (IVViews.stopPlay) IVViews.stopPlay();
+          if (IVViews.settle) IVViews.settle();
           // สั่ง engine จำลองผลของมาตรการนี้จริง (ก่อนหน้านี้ checkbox ไม่เชื่อมกับ engine → บ่อไม่มีผล)
           if (kind === "retention") IVCompare.toggleRetention(cell, cb.checked);
           else if (kind === "bottleneck") IVCompare.toggleBottleneck(cell, cb.checked);
@@ -446,7 +446,7 @@ window.IVViews = (function () {
         catBody(kind).appendChild(el);
       });
       syncCats();
-    }).catch(function (e) { console.warn("info measures โหลดไม่ได้", e); });
+    }).catch(function (e) { console.warn("Extra measures failed to load", e); });
   }
 
   // ================= คลองระบายน้ำเส้นใหม่ (แนวขุดจากแอ่งแก้มลิง → แม่น้ำ) =================
@@ -458,9 +458,9 @@ window.IVViews = (function () {
     routes.forEach(function (rt, i) {
       totalKm += rt.length_m / 1000;
       var latlng = rt.line.map(function (p) { return [p[1], p[0]]; });
-      var popup = '<b>คลองระบายน้ำเส้นใหม่ ' + (i + 1) + '</b><br>ความยาว ~' + rt.length_m.toLocaleString() +
-        ' ม. · ระบายน้ำจากแอ่งแก้มลิงออกสู่แม่น้ำปัตตานี<br>' +
-        '<span style="color:#b45309;">แนว least-cost (เลี่ยงขึ้นเนิน/อาคาร) — ขนาด/ความลาด/ความจุ ต้องออกแบบด้วย HEC-RAS/SWMM</span>';
+      var popup = '<b>New drainage canal ' + (i + 1) + '</b><br>Length ~' + rt.length_m.toLocaleString('en-US') +
+        ' m · drains the retention basin into the Pattani River<br>' +
+        '<span style="color:#b45309;">Least-cost route (avoids high ground and buildings) — size, slope and capacity must be designed with HEC-RAS/SWMM</span>';
       L.polyline(latlng, { color: "#ffffff", weight: 7, opacity: 0.9, lineCap: "round", lineJoin: "round" }).addTo(canalLayer);      // casing ขาว
       L.polyline(latlng, { color: "#0891b2", weight: 3.5, opacity: 0.95, lineCap: "round", lineJoin: "round" }).bindPopup(popup).addTo(canalLayer);  // ตัวคลอง
     });
@@ -469,20 +469,20 @@ window.IVViews = (function () {
     el.className = "struct-tog";
     el.innerHTML =
       '<input type="checkbox">' +
-      '<div><div class="t"><i class="ti ti-route" style="color:#0891b2;"></i> คลองระบายน้ำเส้นใหม่ (' + routes.length + ' เส้น)</div>' +
-      '<div class="d">แนวขุดคลองจากแอ่งแก้มลิง → แม่น้ำปัตตานี · least-cost เลี่ยงอาคาร · รวม ~' + totalKm.toFixed(1) + ' กม.' +
-      '<br><span style="color:#b45309;">ระบายน้ำฝนสะสม/น้ำท้องถิ่นออกจากเมือง — ขนาด/ความจุจริงต้อง HEC-RAS/SWMM</span></div></div>';
+      '<div><div class="t"><i class="ti ti-route" style="color:#0891b2;"></i> New drainage canals (' + routes.length + ')</div>' +
+      '<div class="d">Dug from the retention basins → Pattani River · least-cost route avoiding buildings · ~' + totalKm.toFixed(1) + ' km in total' +
+      '<br><span style="color:#b45309;">Carries rain and local water out of the city — real size and capacity need HEC-RAS/SWMM</span></div></div>';
     var cb = el.querySelector("input");
     cb.dataset.kind = "canal";
     var canalMeters = routes.reduce(function (a, rt) { return a + rt.length_m; }, 0);
     cb.dataset.cost = Math.round(canalMeters * 12000);   // คลองขุดใหม่ 12,000 ฿/ม. (ค่าสมมุติ screening)
     var canalCap = routes.reduce(function (a, rt) { return a + rt.length_m * 6; }, 0);   // หน้าตัด ~6 ตร.ม./ม. (screening)
-    attachImpact(el, cb, "canal", 0, 'พาน้ำออก ~<b>' + fmt(canalCap) + ' ลบ.ม.</b>');
+    attachImpact(el, cb, "canal", 0, 'Carries away ~<b>' + fmt(canalCap) + ' m³</b>');
     decorateRow(el);
     cb.addEventListener("change", function () {
       el.classList.toggle("on", cb.checked);
       canalOn = cb.checked;
-      if (IVViews.stopPlay) IVViews.stopPlay();
+      if (IVViews.settle) IVViews.settle();
       if (cb.checked) { if (lmap && !lmap.hasLayer(canalLayer)) canalLayer.addTo(lmap); }
       else if (lmap) canalLayer.removeFrom(lmap);
       if (IV3D.toggleCanal) IV3D.toggleCanal(cb.checked);
@@ -531,6 +531,7 @@ window.IVViews = (function () {
     // ---- ระดับน้ำ (ฝน/แม่น้ำ/เขื่อน) ----
     function applyLevel() {
       var rain = +$("sRain").value, riverLv = +$("sRiver").value;
+      fillSlider($("sRain")); fillSlider($("sRiver"));
       $("vRain").textContent = rain; $("vRiver").textContent = riverLv.toFixed(2);
       var vf = $("vRiverFlow"); if (vf) vf.textContent = '≈ ' + Math.round(IVCompare.flowOf(riverLv));
       IVCompare.setStage(IVCompare.stageFromInputs(rain, riverLv));
@@ -540,9 +541,9 @@ window.IVViews = (function () {
     function updateLevelReadout() {
       var s = IVCompare.getStage(), rg = IVCompare.stageRange(), tag = $("lvlTag");
       $("lvlStage").textContent = s.toFixed(2);
-      if (s >= rg.design - 0.05) { tag.textContent = "เหตุการณ์ออกแบบ"; tag.className = "lvl-tag design"; }
-      else if (s >= rg.onset) { tag.textContent = "เริ่มท่วม"; tag.className = "lvl-tag onset"; }
-      else { tag.textContent = "ปกติ"; tag.className = "lvl-tag calm"; }
+      if (s >= rg.design - 0.05) { tag.textContent = "Design flood"; tag.className = "lvl-tag design"; }
+      else if (s >= rg.onset) { tag.textContent = "Flooding"; tag.className = "lvl-tag onset"; }
+      else { tag.textContent = "Normal"; tag.className = "lvl-tag calm"; }
     }
 
     IVCompare.subscribe(function (kind) {
@@ -557,13 +558,21 @@ window.IVViews = (function () {
     function stopPlay() {
       if (playTimer) { clearInterval(playTimer); playTimer = null; }
       var btn = $("btnPlayFlood");
-      if (btn) { btn.classList.remove("playing"); btn.innerHTML = '<i class="ti ti-droplet-filled-2"></i> จำลองน้ำท่วม'; }
+      if (btn) { btn.classList.remove("playing"); btn.innerHTML = '<i class="ti ti-droplet-filled-2"></i> Simulate flood'; }
       var tlBtn = $("tlPlay"), tlIco = tlBtn ? tlBtn.querySelector("i") : null, tlTxt = $("tlPlayTxt");
       if (tlBtn) tlBtn.classList.remove("playing");
       if (tlIco) tlIco.className = "ti ti-player-play";
-      if (tlTxt) tlTxt.textContent = "เล่นจำลองน้ำท่วม";
+      if (tlTxt) tlTxt.textContent = "Play flood";
     }
-    IVViews.stopPlay = stopPlay;   // expose เพื่อให้ chkLevee handler หยุด animation ก่อนเปลี่ยนระดับน้ำ
+    IVViews.stopPlay = stopPlay;
+    // ticking a measure while the water is still rising: finish the rise first, so the measure's
+    // numbers are for the flood that was chosen (the Stop button still stops where it is)
+    IVViews.settle = function () {
+      if (!playTimer) return;
+      stopPlay();
+      IVCompare.setStage(IVCompare.stageFromInputs(+$("sRain").value, +$("sRiver").value));
+      var s = $("tlSld"), p = $("tlPct"); if (s) s.value = 100; if (p) p.textContent = "100%";
+    };
     function playFlood() {
       if (playTimer) { stopPlay(); return; }
       var rng = IVCompare.stageRange();
@@ -573,11 +582,11 @@ window.IVViews = (function () {
       if (step >= steps) step = 0;
       
       var btn = $("btnPlayFlood");
-      if (btn) { btn.classList.add("playing"); btn.innerHTML = '<i class="ti ti-square-filled"></i> หยุด'; }
+      if (btn) { btn.classList.add("playing"); btn.innerHTML = '<i class="ti ti-square-filled"></i> Stop'; }
       var tlBtn = $("tlPlay"), tlIco = tlBtn ? tlBtn.querySelector("i") : null, tlTxt = $("tlPlayTxt");
       if (tlBtn) tlBtn.classList.add("playing");
       if (tlIco) tlIco.className = "ti ti-player-pause";
-      if (tlTxt) tlTxt.textContent = "หยุด";
+      if (tlTxt) tlTxt.textContent = "Pause";
       
       if (step === 0) IVCompare.setStage(base);
       playTimer = setInterval(function () {
@@ -615,16 +624,16 @@ window.IVViews = (function () {
     // ---- ดึงค่าจริง (เขื่อน/ฝน) เหมือนหน้า 3D ----
     var bLive = $("btnLive"), liveStatus = $("liveStatus");
     if (bLive) bLive.addEventListener("click", function () {
-      bLive.disabled = true; bLive.innerHTML = '<i class="ti ti-loader"></i> กำลังดึง...';
+      bLive.disabled = true; bLive.innerHTML = '<i class="ti ti-loader"></i> Fetching…';
       Promise.resolve(window.YalaLive ? YalaLive.fetchLive() : { data: null }).then(function (rep) {
         var damRel = rep && rep.data ? rep.data.released : null, rain = rep && rep.data ? rep.data.rainfall : null;   // เขื่อนระบายจริง (m³/s) — ข้อมูลประกอบ
         if (rain != null) $("sRain").value = Math.min(500, Math.max(0, Math.round(rain)));
         stopPlay(); applyLevel();
         liveStatus.innerHTML = (damRel != null || rain != null)
-          ? 'ค่าจริง · ฝน ' + (rain != null ? rain.toFixed(1) + ' mm/hr' : '–') + ' · เขื่อนบางลางระบาย ' + (damRel != null ? damRel.toFixed(0) + ' m³/s' : '–') + ' → ตั้งระดับแม่น้ำ แล้วกด "จำลองการท่วม"'
-          : 'ดึงค่าจริงไม่ได้ — ปรับสไลเดอร์เองได้';
-      }).catch(function () { liveStatus.textContent = 'ดึงค่าจริงไม่ได้ — ปรับสไลเดอร์เองได้'; })
-        .then(function () { bLive.disabled = false; bLive.innerHTML = '<i class="ti ti-rss"></i> ดึงค่าปัจจุบันจริง'; });
+          ? 'Live · rain ' + (rain != null ? rain.toFixed(1) + ' mm/hr' : '–') + ' · Bang Lang Dam release ' + (damRel != null ? damRel.toFixed(0) + ' m³/s' : '–') + ' → set the river level, then press "Simulate flood"'
+          : 'Could not get live data — set the sliders by hand';
+      }).catch(function () { liveStatus.textContent = 'Could not get live data — set the sliders by hand'; })
+        .then(function () { bLive.disabled = false; bLive.innerHTML = '<i class="ti ti-rss"></i> Use today\'s live rainfall'; });
     });
 
     // ดึงระดับน้ำที่ "จำลองไว้ในหน้าจำลองน้ำท่วม" (yalaSim) มาตั้งเป็นค่าเริ่มต้น
@@ -635,9 +644,12 @@ window.IVViews = (function () {
       if (s.river != null) { var rv = Math.min(19, Math.max(15, +s.river)); $("sRiver").value = rv; $("vRiver").textContent = rv.toFixed(2); var vf = $("vRiverFlow"); if (vf && IVCompare.flowOf) vf.textContent = '≈ ' + Math.round(IVCompare.flowOf(rv)); }
       var note = $("simNote"); if (note) note.style.display = "flex";
     })();
-    // เริ่มด้วยสภาวะแห้ง (ไม่โหลดค่าน้ำท่วมจาก localStorage) — ผู้ใช้กด "จำลองน้ำท่วม" เพื่อเริ่ม
+    fillSlider($("sRain")); fillSlider($("sRiver"));
+    // start dry, then let the chosen flood rise by itself — the level readout then matches the sliders,
+    // and measures ticked from here on are measured against that flood
     IVCompare.setStage(IVCompare.stageRange().min);
     updateLevelReadout();
+    setTimeout(playFlood, 600);
     // มุมมองเริ่มต้นตาม ?v= (มาจากปุ่มหน้าต่างบนแถบนำทาง) — ค่าเริ่มต้น 3D
     var v0 = (new URLSearchParams(location.search).get("v") === "2d") ? "2d" : "3d";
     if (v0 === "3d") switchView("3d");
@@ -687,10 +699,18 @@ window.IVViews = (function () {
     if (fellBack3d) return; fellBack3d = true;
     if (view === "3d") switchView("2d");
     var ls = $("liveStatus"); if (ls) { /* no-op */ }
-    var b = $("vw3d"); if (b) b.title = "มุมมอง 3D ต้องใช้ WebGL2 (เบราว์เซอร์นี้ไม่รองรับ) — กำลังแสดง 2D";
+    var b = $("vw3d"); if (b) b.title = "The 3D view needs WebGL2, which this browser lacks — showing 2D";
   }
 
-  return { mount: mount, redraw2D: draw2D, getView: function () { return view; } };
+  // filled track for the .sim-slider look (same as the flood pages)
+  function fillSlider(s) {
+    if (!s) return;
+    var p = ((+s.value - +s.min) / (+s.max - +s.min) * 100).toFixed(1);
+    s.style.backgroundImage = "linear-gradient(to right, #0284c7 " + p + "%, #e2e8f0 " + p + "%)";
+  }
+
+  return { mount: mount, redraw2D: draw2D, getView: function () { return view; },
+    flyTo: function (lng, lat) { if (view === "3d" && IV3D.flyTo) IV3D.flyTo(lng, lat); else if (lmap) lmap.flyTo([lat, lng], 15.5, { animate: true }); } };
 })();
 
 // IV3D ถูกนิยามใน intervention_3d.js (Stage 3) — กันพังถ้ายังไม่โหลด

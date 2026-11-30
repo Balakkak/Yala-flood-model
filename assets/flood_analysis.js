@@ -37,9 +37,9 @@
   // --- สถานการณ์: pct = สัดส่วนพื้นที่เมืองที่ถูกน้ำท่วม ณ จุดสูงสุด ---
   // (pace ตามลำดับการท่วมจริง เพราะ FABDEM 30 ม. ปั้นระดับสัมบูรณ์ไม่แม่นพอ — ดู README/AAR)
   const SCENARIOS = {
-    base:   { name: "น้ำหลากจากแม่น้ำปัตตานี (ปกติ)", pct: 0.35, depthRef: 0.6  },
-    high:   { name: "เขื่อนบางลางเร่งระบาย (วิกฤต)",  pct: 0.65, depthRef: 1.2  },
-    custom: { name: "จำลองตามผู้ใช้กำหนด",            pct: 0.25, depthRef: 0.5  },
+    base:   { name: "Pattani River overflow (normal)", pct: 0.35, depthRef: 0.6  },
+    high:   { name: "Bang Lang Dam emergency release (critical)",  pct: 0.65, depthRef: 1.2  },
+    custom: { name: "Custom scenario",            pct: 0.25, depthRef: 0.5  },
   };
   // depthRef = ความลึกสูงสุดอ้างอิงจาก AAR 2568 / City Digital Data Platform (ม.)
   // ใช้ calibrate ค่าที่แสดงให้สอดคล้องกับเหตุการณ์จริง แทนการใช้ค่าดิบจาก DEM ที่มี ±5ม. error
@@ -53,7 +53,7 @@
   let rainZones = [];
   let rainDrawMode = false;
   let rainZoneMultiplier = 1.5;
-  let rainZoneRadiusM = 2000;
+  let rainZoneRadiusM = 1000;   // matches the button marked active in the page (1 km)
   let _rainZoneIdCounter = 0;
   let _rainZonesDirty = false; // เพิ่ม/ลบโซนฝนแล้วยังไม่ได้ rebuild โมเดล → บังคับ rebuild ตอนกดจำลอง
 
@@ -146,7 +146,7 @@
   /* ----------------------------------------------------------------------- *
    * 1) โหลด DEM + แม่น้ำ + ขอบเขตเมือง
    * ----------------------------------------------------------------------- */
-  setStatus("กำลังโหลดและวิเคราะห์ภูมิประเทศ (DEM)...");
+  setStatus("Loading and analysing the terrain model…");
   const j = (u) => fetch(u).then((r) => r.json()).catch(() => null);
   Promise.all([
     fetch("data/output_fabdem.tif").then((r) => r.arrayBuffer()),
@@ -170,12 +170,13 @@
             const majorRiverFlat = majorRiver ? flattenGeomCollection(majorRiver) : null;
             cityDrainageGlobal = cityDrainage;
             buildModel([osm, eastern, majorRiverFlat].filter(Boolean));
+            maybeAutoRun();
           });
         })
     )
     .catch((err) => {
       console.error("flood_analysis:", err);
-      setStatus("⚠️ โหลด DEM ไม่สำเร็จ — ต้องเปิดผ่าน dev server (เช่น http://localhost:5173/)");
+      setStatus("⚠️ Could not load the terrain model — open the site through a web server (e.g. http://localhost:5173/)");
     });
 
   // Fix 1: burn ความสูงถนนลง DEM — ถนนทำหน้าที่เป็นแนวกั้นน้ำตามธรรมชาติ
@@ -395,19 +396,32 @@
       if (map.hasLayer(o)) map.removeLayer(o);
       if (typeof layerControl !== "undefined") layerControl.removeLayer(o);
     });
-    floodOverlay = L.imageOverlay("", bboxToLatLng(bbox), { opacity: 0.8, interactive: false }).addTo(map);
+    floodOverlay = L.imageOverlay("", bboxToLatLng(bbox), { opacity: 0.8, interactive: false, className: "flood-img" }).addTo(map);
     arrowOverlay = L.imageOverlay(renderArrows(), bboxToLatLng(bbox), { opacity: 0.85 }); // ปิดตอนโหลด — เปิดเองได้ในกล่องเลเยอร์
-    orderOverlay = L.imageOverlay(renderOrder(), bboxToLatLng(bbox), { opacity: 0.72 });
+    orderOverlay = L.imageOverlay(renderOrder(), bboxToLatLng(bbox), { opacity: 0.72, className: "flood-img" });
+    smoothFloodEdges();
     if (typeof layerControl !== "undefined") {
-      layerControl.addOverlay(floodOverlay, "การแพร่ของน้ำท่วม (เคลื่อนไหว)");
-      layerControl.addOverlay(arrowOverlay, "ทิศทางการไหล (drainage)");
-      layerControl.addOverlay(orderOverlay, "ลำดับการท่วม (ก่อน→หลัง)");
+      layerControl.addOverlay(floodOverlay, "Flood water (animated)");
+      layerControl.addOverlay(arrowOverlay, "Flow direction arrows");
+      layerControl.addOverlay(orderOverlay, "Which areas flood first");
     }
 
     badgeText();
-    setStatus(`พร้อมแล้ว — ต้นน้ำ: แม่น้ำปัตตานี (ตะวันตก) + ทางน้ำจริง OSM + ต้นน้ำตะวันออก (สะเตงนอก/บึงแบเมาะ) · กริด DEM ${W}×${H} (~${Math.round(resX * 111320 * Math.cos(6.5 * Math.PI / 180))} ม.) · เมือง ${studyCount.toLocaleString()} เซลล์`);
+    setStatus(`Ready — water sources: Pattani River (west) + OSM waterways + eastern inflow (Sateng Nok / Bueng Bae Mo) · terrain grid ${W}×${H} (~${Math.round(resX * 111320 * Math.cos(6.5 * Math.PI / 180))} m cells) · ${studyCount.toLocaleString()} city cells`);
     render();
   }
+
+  // 30 m cells look like blocks when zoomed in → blur the flood images by about half a cell on screen
+  // (CSS filter, GPU-composited — no extra canvas work per animation frame)
+  function smoothFloodEdges() {
+    if (!DEM || typeof map === "undefined") return;
+    const { bbox, resX } = DEM;
+    const lat = (bbox[1] + bbox[3]) / 2, lon = (bbox[0] + bbox[2]) / 2;
+    const p1 = map.latLngToContainerPoint([lat, lon]), p2 = map.latLngToContainerPoint([lat, lon + resX]);
+    const blur = Math.max(0, Math.min(14, Math.abs(p2.x - p1.x) * 0.45));
+    [floodOverlay, orderOverlay].forEach(function (o) { const el = o && o.getElement && o.getElement(); if (el) el.style.filter = blur > 0.4 ? "blur(" + blur.toFixed(1) + "px)" : ""; });
+  }
+  if (typeof map !== "undefined") map.on("zoomend", smoothFloodEdges);
 
   let _baseSources = null; // เก็บ river-only seed layers สำหรับ rebuild
 
@@ -456,10 +470,10 @@
   }
 
   function scenarioNameForIntensity(intensity) {
-    if (intensity < 0.20) return "ปกติ (จำลองสถานการณ์)";
-    if (intensity < 0.45) return "เฝ้าระวัง (จำลองสถานการณ์)";
-    if (intensity < 0.70) return "เตือนภัย — น้ำหลากปานกลาง (จำลอง)";
-    return "วิกฤต — น้ำหลากรุนแรง (จำลอง)";
+    if (intensity < 0.20) return "Normal (simulated)";
+    if (intensity < 0.45) return "Watch (simulated)";
+    if (intensity < 0.70) return "Warning — moderate flooding (simulated)";
+    return "Critical — severe flooding (simulated)";
   }
 
   // ===== เครื่องยนต์เดียวกับ 3D: flood_response.json (input→ระดับน้ำ→พื้นที่/ลึก) =====
@@ -468,6 +482,7 @@
   fetch('data/flood_response.json').then(function (r) { return r.json(); })
     .then(function (d) {
       FR = d; frBase = d.base_stage_m; frOnset = d.onset_stage_m;
+      maybeAutoRun();
       try {
         updateVerdict2D();
         // FR โหลดแบบ async → รีเฟรชค่าอ่านระดับน้ำ/อัตราการไหล เมื่อ rating curve พร้อม
@@ -512,13 +527,13 @@
     return cv[cv.length - 1];
   }
   function scenarioNameForStage(stage) {
-    if (!FR) return "จำลองตามผู้ใช้กำหนด";
-    if (stage < frOnset - 0.4) return "ปกติ — ยังไม่ท่วม (จำลอง)";
-    if (stage < frOnset)       return "เฝ้าระวัง — ใกล้ท่วม (จำลอง)";
+    if (!FR) return "Custom scenario";
+    if (stage < frOnset - 0.4) return "Normal — no flooding (simulated)";
+    if (stage < frOnset)       return "Watch — close to flooding (simulated)";
     var c = frCurveAt(stage), lp = c ? c.land_pct : 0;
-    if (lp < 4)  return "เตือนภัย — เริ่มท่วม (จำลอง)";
-    if (lp < 12) return "เตือนภัย — น้ำท่วมปานกลาง (จำลอง)";
-    return "วิกฤต — น้ำท่วมรุนแรง (จำลอง)";
+    if (lp < 4)  return "Warning — flooding starts (simulated)";
+    if (lp < 12) return "Warning — moderate flooding (simulated)";
+    return "Critical — severe flooding (simulated)";
   }
 
   // หา "ค่าต่ำสุดของตัวขับหนึ่ง" ที่ทำให้เริ่มท่วม (ตรึงอีกตัว) — เหมือนหน้า 3D
@@ -543,20 +558,20 @@
     var c = frCurveAt(st) || { land_pct: 0, depth_median: 0 };
     var margin = st - frOnset;
     if (margin >= 0) {
-      var sev = c.land_pct >= 12 ? 'รุนแรง' : (c.land_pct >= 4 ? 'ปานกลาง' : 'เริ่มท่วม');
+      var sev = c.land_pct >= 12 ? 'severe' : (c.land_pct >= 4 ? 'moderate' : 'starting');
       elVer.className = 'verdict v-flood';
-      elVer.innerHTML = '<i class="ti ti-alert-triangle"></i> <span>น้ำท่วม (' + sev + ') — ลึกทั่วไป <b>' + c.depth_median.toFixed(2) + ' ม.</b></span>';
-      if (elTh) elTh.innerHTML = 'เกินเกณฑ์เริ่มท่วมมา <b>' + margin.toFixed(2) + ' ม.</b> · ระดับน้ำในเมือง ~<b>+' + st.toFixed(1) + ' ม.รทก</b>';
+      elVer.innerHTML = '<i class="ti ti-alert-triangle"></i> <span>Flooding (' + sev + ') — typical depth <b>' + c.depth_median.toFixed(2) + ' m</b> at peak</span>';
+      if (elTh) elTh.innerHTML = '<b>' + margin.toFixed(2) + ' m</b> above the flooding threshold · city water level ~<b>' + st.toFixed(1) + ' m above sea level</b>';
     } else {
       var near = margin > -0.4;
       elVer.className = 'verdict ' + (near ? 'v-watch' : 'v-safe');
       elVer.innerHTML = '<i class="ti ti-' + (near ? 'alert-circle' : 'shield-check') + '"></i> <span>' +
-        (near ? 'เฝ้าระวัง — ใกล้ท่วม' : 'ยังไม่ท่วม') + ' (อีก <b>' + (-margin).toFixed(2) + ' ม.</b> ถึงเกณฑ์)</span>';
+        (near ? 'Watch — close to flooding' : 'No flooding') + ' (<b>' + (-margin).toFixed(2) + ' m</b> below the threshold)</span>';
       var tR = threshFor('river', rain, riverLv), tN = threshFor('rain', rain, riverLv);
       var parts = [];
-      if (tR != null) parts.push('แม่น้ำ ≥ <b>+' + tR.toFixed(2) + ' ม. (' + Math.round(riverFlow(tR)) + ' m³/s)</b>');
-      if (tN != null) parts.push('ฝน ≥ <b>' + Math.round(tN) + ' มม./ชม.</b>');
-      if (elTh) elTh.innerHTML = parts.length ? ('เริ่มท่วมเมื่อ (ที่ค่าอื่นปัจจุบัน): ' + parts.join(' หรือ ')) : '';
+      if (tR != null) parts.push('river ≥ <b>' + tR.toFixed(2) + ' m (' + Math.round(riverFlow(tR)) + ' m³/s)</b>');
+      if (tN != null) parts.push('rain ≥ <b>' + Math.round(tN) + ' mm/hr</b>');
+      if (elTh) elTh.innerHTML = parts.length ? ('Flooding starts at (other inputs unchanged): ' + parts.join(' or ')) : '';
     }
   }
 
@@ -625,22 +640,30 @@
     badgeText();
     render();
   }
+  // Inputs carried over from another page that cause flooding → show that flood straight away,
+  // so the map never disagrees with the verdict. Runs once, when both the curve and the model are ready.
+  let _autoRunDone = false;
+  function maybeAutoRun() {
+    if (_autoRunDone || !FR || !arrival) return;
+    _autoRunDone = true;
+    const st = frStageOf(simInputs.rainfall, simInputs.river);
+    if (st != null && st > frBase + 0.05) applySimInputs();
+  }
   let _previewTimer = null;
   function schedulePreview() { clearTimeout(_previewTimer); _previewTimer = setTimeout(previewSim, 140); }
 
   // อัปเดตกล่อง "สถานะแม่น้ำปัตตานี" (แถบ+ป้าย) ให้ตรงกับค่าสไลเดอร์แม่น้ำ
   function updateRiverBox(h) {
     const RV = (FR && FR.river) || { level_min_m: 15, level_max_m: 19, bank_level_m: 16.5 };
-    const q = Math.round(riverFlow(h));
     const riverBar   = document.getElementById('simRiverBar');
     const riverLabel = document.getElementById('simRiverLevel');
     if (riverBar) riverBar.style.width = Math.min(100, Math.max(0, (h - RV.level_min_m) / (RV.level_max_m - RV.level_min_m) * 100)).toFixed(0) + '%';
     const rlabel =
-      h < 15.5 ? 'ต่ำ — ปลอดภัย'   :
-      h < 16.2 ? 'ปกติ'             :
-      h < RV.bank_level_m ? 'สูงกว่าปกติ' :
-      h < 17.2 ? 'ล้นตลิ่ง ⚠'      : 'ท่วมหนัก ⚠';
-    if (riverLabel) riverLabel.textContent = rlabel + ' (+' + h.toFixed(2) + ' ม. · ' + q + ' m³/s)';
+      h < 15.5 ? 'River low'   :
+      h < 16.2 ? 'River normal'             :
+      h < RV.bank_level_m ? 'River high — near the bank' :
+      h < 17.2 ? 'River over the bank ⚠'      : 'River well over the bank ⚠';
+    if (riverLabel) riverLabel.textContent = rlabel;
   }
 
   function updateSimUI(intensity) {
@@ -660,11 +683,11 @@
         fillOpacity: 0.18, weight: 2, dashArray: '6 4',
       }).addTo(map);
       zone.circle.bindPopup(
-        '<div style="font-family:Sarabun,sans-serif;font-size:12px;">' +
-        '<b>ฝนตกหนัก ×' + zone.multiplier + '</b><br>' +
-        'รัศมี ' + (zone.radiusM / 1000).toFixed(1) + ' กม.<br>' +
+        '<div style="font-size:12px;">' +
+        '<b>Heavy rain ×' + zone.multiplier + '</b><br>' +
+        'Radius ' + (zone.radiusM / 1000).toFixed(1) + ' km<br>' +
         '<button onclick="window.removeRainZone(' + zone.id + ')" ' +
-        'style="margin-top:6px;padding:3px 12px;background:#dc2626;color:white;border:none;border-radius:5px;cursor:pointer;font-family:Sarabun,sans-serif;">ลบออก</button>' +
+        'style="margin-top:6px;padding:3px 12px;background:#dc2626;color:white;border:none;border-radius:5px;cursor:pointer;font-family:inherit;">Remove</button>' +
         '</div>'
       );
     }
@@ -689,16 +712,16 @@
     if (!listEl) return;
     if (rainZones.length === 0) {
       listEl.innerHTML = '';
-      if (statusEl) statusEl.textContent = 'ยังไม่มีพื้นที่กำหนด — กด "วาดบนแผนที่" แล้วคลิกบนแผนที่';
+      if (statusEl) statusEl.textContent = 'No rain areas yet — press "Draw on map", then click the map';
       return;
     }
-    if (statusEl) statusEl.textContent = 'กำหนดแล้ว ' + rainZones.length + ' พื้นที่ — กด "เริ่มจำลอง" เพื่ออัปเดต';
+    if (statusEl) statusEl.textContent = rainZones.length + ' rain area' + (rainZones.length > 1 ? 's' : '') + ' set — press "Run simulation" to update';
     listEl.innerHTML = rainZones.map((z, i) =>
       '<li class="sim-rain-zone-item">' +
-      '<i class="ti ti-cloud-rain" style="color:#3b82f6;font-size:11px;"></i>' +
-      ' พื้นที่ ' + (i + 1) + ': ×' + z.multiplier + ' รัศมี ' + (z.radiusM / 1000).toFixed(1) + ' กม.' +
+      '<i class="ti ti-cloud-rain" style="color:#3b82f6;font-size:12px;"></i>' +
+      ' Area ' + (i + 1) + ': ×' + z.multiplier + ' · radius ' + (z.radiusM / 1000).toFixed(1) + ' km' +
       '<button class="btn-rain-remove" onclick="window.removeRainZone(' + z.id + ')">' +
-      '<i class="ti ti-x" style="font-size:10px;"></i></button>' +
+      '<i class="ti ti-x" style="font-size:12px;"></i></button>' +
       '</li>'
     ).join('');
   }
@@ -1024,7 +1047,7 @@
     if (scenario === 'custom' && FR && customStage > 0) {
       const stageNow = frBase + t * (customStage - frBase);
       const m = frCurveAt(stageNow);
-      if (elArea)  elArea.textContent  = (m ? m.area_pct : 0).toFixed(1);
+      if (elArea)  elArea.textContent  = (m ? m.land_pct : 0).toFixed(1);   // land only — same definition as the verdict and the 3D page
       if (elDepth) elDepth.textContent = (m ? m.depth_median : 0).toFixed(2);
     } else {
       if (elArea)  elArea.textContent  = (studyCount ? flooded / studyCount * 100 : 0).toFixed(1);
@@ -1098,14 +1121,14 @@
    * ----------------------------------------------------------------------- */
   function setPlayIcon() {
     if (pico) pico.className = playing ? "ti ti-player-pause" : "ti ti-player-play";
-    if (ptxt) ptxt.textContent = playing ? "หยุด" : (t > 0 ? "เล่นต่อ" : "เล่นจำลองน้ำท่วม");
+    if (ptxt) ptxt.textContent = playing ? "Pause" : (t > 0 && t < 1 ? "Resume" : "Play flood");
   }
   function updateDrainBtn() {
     const btn = document.getElementById('drainBtn');
     if (!btn) return;
     if (draining) {
       btn.classList.add('active');
-      if (badge) badge.textContent = 'สถานการณ์: น้ำกำลังลด — สังเกตทิศทางระบาย';
+      if (badge) badge.textContent = 'Water receding — watch where it drains';
     } else {
       btn.classList.remove('active');
       badgeText();
@@ -1162,7 +1185,7 @@
 
   let pollTimer = null;
 
-  function badgeText() { if (badge) badge.textContent = "สถานการณ์: " + SCENARIOS[scenario].name; }
+  function badgeText() { if (badge) badge.textContent = SCENARIOS[scenario].name; }
 
   let latestRainfall = null;
   let lastFetchTime  = null; // Fix 5: timestamp ล่าสุดที่ดึงข้อมูลสำเร็จ
@@ -1173,7 +1196,7 @@
   setInterval(() => {
     if (!lastFetchTime || !timestampEl) return;
     const min = Math.round((Date.now() - lastFetchTime) / 60000);
-    timestampEl.textContent = min < 1 ? "เพิ่งอัปเดต" : "อัปเดตเมื่อ " + min + " นาทีที่แล้ว";
+    timestampEl.textContent = min < 1 ? "Just updated" : "Updated " + min + " min ago";
   }, 30000);
 
   function applyDamData(storage, released, inflow) {
@@ -1183,7 +1206,7 @@
     if (rainfallEl && latestRainfall !== null) {
       // Rational formula: Q = C×I×A/3.6 — พื้นที่เมืองยะลา ~21 km², C=0.75
       const q = runoffCms(latestRainfall);
-      rainfallEl.textContent = latestRainfall.toFixed(1) + " (น้ำท่า ~" + q.toFixed(0) + ' m³/s)';
+      rainfallEl.textContent = latestRainfall.toFixed(1) + " (runoff ~" + q.toFixed(0) + ' m³/s)';
     } else if (rainfallEl) { rainfallEl.textContent = '--'; }
     if (fetchData)    fetchData.style.display  = 'grid';
 
@@ -1195,33 +1218,33 @@
     const prevScenario = scenario;
     if (isFlood) {
       if (fetchStatus) fetchStatus.innerHTML =
-        'สถานะ: <span class="text-danger">⚠ เตือนภัย! เขื่อนระบาย/เต็มระดับวิกฤต</span>';
+        'Status: <span class="text-danger">⚠ Warning! Dam releasing / at critical level</span>';
       scenario = "high";
-      if (!arrival) { badgeText(); setStatus("สถานการณ์วิกฤต — รอ DEM โหลด..."); return; }
+      if (!arrival) { badgeText(); setStatus("Critical situation — waiting for the terrain model…"); return; }
       if (prevScenario !== "high") rebuildForScenario(); // rebuild พร้อม drainage seeds
       else { computeLevels(); if (orderOverlay) orderOverlay.setUrl(renderOrder()); }
       badgeText();
-      setStatus("สถานการณ์วิกฤต: เขื่อนบางลางเร่งระบาย — รวมน้ำย้อนจากท่อระบาย");
+      setStatus("Critical: Bang Lang Dam emergency release — includes backflow through drains");
       t = 0; playing = true; setPlayIcon(); startAnim(); render();
     } else {
       const storageTxt = storage !== null ? storage.toFixed(1) + '%' : '--';
       if (fetchStatus) fetchStatus.innerHTML =
-        'สถานะ: <span style="color:var(--ok)">ปกติ — เขื่อนบางลาง ' + storageTxt + ' ไม่มีการระบายฉุกเฉิน</span>';
+        'Status: <span style="color:var(--ok)">Normal — Bang Lang Dam ' + storageTxt + ', no emergency release</span>';
       scenario = "base";
       if (arrival) {
         if (prevScenario !== "base") rebuildForScenario(); // rebuild แม่น้ำหลักเท่านั้น
         else { computeLevels(); if (orderOverlay) orderOverlay.setUrl(renderOrder()); }
         badgeText(); render();
       }
-      setStatus("ระดับน้ำปกติ — ไม่พบสัญญาณน้ำท่วม ณ เวลานี้");
+      setStatus("Normal water levels — no flood signal right now");
     }
   }
 
   async function fetchWaterData() {
     if (!fetchMockBtn) return;
     fetchMockBtn.disabled = true;
-    fetchMockBtn.innerHTML = '<i class="ti ti-loader" style="font-size:16px;"></i>กำลังเชื่อมต่อ...';
-    if (fetchStatus) fetchStatus.textContent = 'สถานะ: กำลังดึงข้อมูลจาก ThaiWater API...';
+    fetchMockBtn.innerHTML = '<i class="ti ti-loader" style="font-size:16px;"></i>Connecting…';
+    if (fetchStatus) fetchStatus.textContent = 'Status: fetching ThaiWater data…';
 
     const now = new Date();
 
@@ -1295,7 +1318,7 @@
     if (rainfallEl) {
       if (rainfall !== null) {
         const q = runoffCms(rainfall);
-        rainfallEl.textContent = rainfall.toFixed(1) + ' (น้ำท่า ~' + q.toFixed(0) + ' m³/s)';
+        rainfallEl.textContent = rainfall.toFixed(1) + ' (runoff ~' + q.toFixed(0) + ' m³/s)';
       } else {
         rainfallEl.textContent = '--';
       }
@@ -1305,17 +1328,17 @@
 
     if (anyOk) {
       lastFetchTime = Date.now(); // Fix 5: บันทึกเวลา
-      const timeStr = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
-      fetchMockBtn.innerHTML = '<i class="ti ti-refresh" style="font-size:16px;"></i>อัปเดต (' + timeStr + ')';
-      if (timestampEl) timestampEl.textContent = "เพิ่งอัปเดต";
+      const timeStr = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      fetchMockBtn.innerHTML = '<i class="ti ti-refresh" style="font-size:16px;"></i>Update (' + timeStr + ')';
+      if (timestampEl) timestampEl.textContent = "Just updated";
       fetchMockBtn.disabled = false;
       applyDamData(storage, released, inflow);
       if (!pollTimer) pollTimer = setInterval(fetchWaterData, 5 * 60 * 1000);
     } else {
       fetchMockBtn.disabled = false;
-      fetchMockBtn.innerHTML = '<i class="ti ti-cloud-download" style="font-size:16px;"></i>ลองใหม่';
+      fetchMockBtn.innerHTML = '<i class="ti ti-cloud-download" style="font-size:16px;"></i>Try again';
       if (fetchStatus) fetchStatus.innerHTML =
-        'สถานะ: <span style="color:#94a3b8">ออฟไลน์ — ไม่สามารถเชื่อมต่อ ThaiWater API ได้</span>';
+        'Status: <span style="color:var(--ink-500, #64748b)">Offline — cannot reach the ThaiWater API</span>';
     }
   }
 
@@ -1389,11 +1412,11 @@
       simApplyBtn.onclick = function () {
         const btn = this;
         btn.disabled = true;
-        btn.innerHTML = '<i class="ti ti-loader" style="font-size:15px;"></i> กำลังจำลอง...';
+        btn.innerHTML = '<i class="ti ti-loader" style="font-size:15px;"></i> Simulating…';
         setTimeout(function () {
           applySimInputs();
           btn.disabled = false;
-          btn.innerHTML = '<i class="ti ti-player-play" style="font-size:15px;"></i> จำลองใหม่';
+          btn.innerHTML = '<i class="ti ti-player-play" style="font-size:15px;"></i> Run simulation';
         }, 40);
       };
     }
@@ -1476,6 +1499,6 @@
     const q = Math.round(h / 4);
     // Always show 5 evenly-spaced marks to match slider width
     tickEl.innerHTML =
-      '<span>0 ชม.</span><span>' + q + '</span><span>' + (q * 2) + '</span><span>' + (q * 3) + '</span><span>' + h + ' ชม.</span>';
+      '<span>0 h</span><span>' + q + '</span><span>' + (q * 2) + '</span><span>' + (q * 3) + '</span><span>' + h + ' h</span>';
   }
 })();

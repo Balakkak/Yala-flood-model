@@ -1,6 +1,11 @@
 {
   "_doc": "เส้นโค้งตอบสนองน้ำท่วม + เกณฑ์เริ่มท่วม (scripts/flood_response.py)",
   "method": "Priority-Flood บน DEM FABDEM 30 ม. · ผูกเกณฑ์กายภาพ (ตลิ่ง +14 ม.รทก, เหตุการณ์ พ.ย.2568)",
+  "engine": {
+    "_doc": "Seeding rule used by the 3D flood page (index.html), the defences engine (intervention_compare.js), scripts/analyze_interventions.py and the accuracy test (scripts/validate_model.js): flood from the real waterway cells in dem_grid.json, 8 neighbours. NOT yet aligned: the 2D map (flood_analysis.js) seeds from waterway lines drawn onto the GeoTIFF DEM, and scripts/flood_response.py (which produced the curve and thresholds in this file) also seeds from the lowest 3% of cells with 4 neighbours. Re-running flood_response.py rewrites this file without the engine and river blocks.",
+    "seed": "channel",
+    "neighbours": 8
+  },
   "base_stage_m": 14.0,
   "onset_stage_m": 15.25,
   "onset_rise_m": 1.25,

@@ -179,7 +179,7 @@ window.IV3D = (function () {
             geometry: { type: "Polygon", coordinates: [makeRing(lng, lat, 16, 8)] } });           // ฐานป้อมสูบ (เล็กลง ~1 เซลล์)
           bott.features.push({ type: "Feature", properties: { h: 30, base: 0, color: "#ea580c" },
             geometry: { type: "Polygon", coordinates: [makeRing(lng, lat, 7, 4)] } });            // เสา/อาคารสูบ
-          addHtmlMarker(lng, lat, "bottleneck", "ti-windmill", "สูบ/ท่อ", p.label, p.rationale, p.design_req, p.std);
+          addHtmlMarker(lng, lat, "bottleneck", "ti-windmill", "Pump/pipe", p.label, p.rationale, p.design_req, p.std);
         } else if (p.kind === "retention") {
           // วาดบ่อจากเซลล์ว่างจริง (สี่เหลี่ยม 30 ม. ต่อเซลล์) → ไม่มีทางทับอาคาร; ถ้าไม่มีข้อมูลค่อย fallback วงกลม
           if (p.cells && p.cells.length) {
@@ -190,9 +190,9 @@ window.IV3D = (function () {
             var rM = Math.sqrt((p.area_rai || 2) * 1600 / Math.PI);
             pond.features.push({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [makeRing(lng, lat, rM, 24)] } });
           }
-          addHtmlMarker(lng, lat, "retention", "ti-droplet", "แก้มลิง", p.label, p.rationale, p.design_req, p.std);
+          addHtmlMarker(lng, lat, "retention", "ti-droplet", "Pond", p.label, p.rationale, p.design_req, p.std);
         } else if (p.kind === "floodgate") {
-          addHtmlMarker(lng, lat, "floodgate", "ti-door", "ประตู/สูบ", p.label, p.rationale, p.design_req, p.std);
+          addHtmlMarker(lng, lat, "floodgate", "ti-door", "Gate", p.label, p.rationale, p.design_req, p.std);
         }
       });
       // ---- คอขวด: ป้อมสูบ extrusion สีส้ม ----
@@ -213,7 +213,7 @@ window.IV3D = (function () {
           layout: { visibility: "none" },
           paint: { "line-color": "#0f766e", "line-width": 2.5, "line-dasharray": [2, 1.5] } });
       }
-    }).catch(function (e) { console.warn("3D candidates โหลดไม่ได้", e); });
+    }).catch(function (e) { console.warn("3D candidates failed to load", e); });
   }
 
   // หมุด HTML (รองรับไทยเต็ม ไม่พึ่ง glyph) + popup อธิบายเหตุผล + checklist องค์ประกอบที่ต้องมี
@@ -221,8 +221,8 @@ window.IV3D = (function () {
     if (!req || !req.length) return "";
     var items = req.map(function (x) { return "<li>" + x + "</li>"; }).join("");
     return '<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e5e7eb;">'
-      + '<div style="font-size:10.5px;font-weight:700;color:#7c3aed;">องค์ประกอบที่ต้องมี (' + (std || "") + ')</div>'
-      + '<ul style="margin:3px 0 0;padding-left:16px;font-size:10.5px;color:#475569;line-height:1.5;">' + items + '</ul></div>';
+      + '<div style="font-size:12px;font-weight:700;color:#7c3aed;">Required design elements (' + (std || "") + ')</div>'
+      + '<ul style="margin:3px 0 0;padding-left:16px;font-size:12px;color:#475569;line-height:1.5;">' + items + '</ul></div>';
   }
   function addHtmlMarker(lng, lat, kind, icon, short, label, rationale, req, std) {
     var el = document.createElement("span");
@@ -250,7 +250,7 @@ window.IV3D = (function () {
       map.addSource("iv-buildings", { type: "geojson", data: bj });
       map.addLayer({ id: "iv-buildings-3d", type: "fill-extrusion", source: "iv-buildings",
         paint: { "fill-extrusion-color": HEIGHT_COLOR, "fill-extrusion-height": ["coalesce", ["get", "height"], 8], "fill-extrusion-base": 0, "fill-extrusion-opacity": 0.92, "fill-extrusion-vertical-gradient": true } });
-    }).catch(function (e) { console.warn("3D buildings โหลดไม่ได้", e); });
+    }).catch(function (e) { console.warn("3D buildings failed to load", e); });
     // กำแพงคันกั้น 3D จริง = แท่งตามเซลล์ wall_cells · ปิด=แนวเสนอเตี้ยจาง · เปิด=กำแพงเต็มสีคอนกรีต
     // (opacity ฝัง alpha ใน color เพราะ fill-extrusion-opacity ไม่รองรับ data-driven)
     map.addSource("iv-levee-wall", { type: "geojson", data: leveeWallGeoJSON() });
@@ -313,17 +313,19 @@ window.IV3D = (function () {
       try {
         map = new maplibregl.Map({
           container: el,
-          style: { version: 8, glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+          // English-label vector basemap; YalaBasemap falls back to OSM raster if it cannot load
+          style: window.YalaBasemap ? YalaBasemap.styleUrl : { version: 8, glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
             sources: { osm: { type: "raster", tiles: ["https://a.tile.openstreetmap.org/{z}/{x}/{y}.png", "https://b.tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, attribution: "© OpenStreetMap" } },
             layers: [{ id: "osm", type: "raster", source: "osm" }] },
           center: [101.293, 6.560], zoom: 13.6, pitch: 58, bearing: -22, maxZoom: 19
         });
-      } catch (e) { console.warn("IV3D: สร้างแผนที่ 3D ไม่ได้", e); if (onFail) onFail(); return; }
+      } catch (e) { console.warn("IV3D: could not create the 3D map", e); if (onFail) onFail(); return; }
+      if (window.YalaBasemap) YalaBasemap.watchFallback(map);
       map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
       try { new ResizeObserver(function () { map.resize(); }).observe(el); } catch (e) {}
       map.on("error", function (e) { console.warn("IV3D map:", e && e.error && e.error.message); });
       map.on("load", function () { loaded = true; try { buildScene(); if (onReady) onReady(); } catch (err) { console.warn("IV3D buildScene:", err && err.message); } });
-      setTimeout(function () { if (!loaded && onFail) onFail(); }, 7000);    // ไม่มี WebGL2 → กลับมา 2D
+      setTimeout(function () { if (!loaded && onFail) onFail(); }, 12000);    // ไม่มี WebGL2 → กลับมา 2D
     },
     onUpdate: function (kind) {
       if (kind === "after") updateAfterBuffer();
